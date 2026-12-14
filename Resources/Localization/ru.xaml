@@ -92,7 +92,7 @@
   >
   <sys:String x:Key="DeleteBtn">Удалить</sys:String>
   <sys:String x:Key="RestoreConfirmTitle">Восстановить?</sys:String>
-  <sys:String x:Key="RestoreConfirmMsg">Все приложения будут заменены на 12 исходных.</sys:String>
+  <sys:String x:Key="RestoreConfirmMsg">В каталоге останутся 12 исходных приложений. Установки и оценки всех пользователей будут удалены. Учётные записи и профили сохранятся.</sys:String>
   <sys:String x:Key="RestoreBtn">Восстановить</sys:String>
   <!-- Empty state -->
   <sys:String x:Key="NoAppsFound">Ничего не найдено</sys:String>

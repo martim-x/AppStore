@@ -4,49 +4,11 @@
 
 ## SD-01: Application Startup & Login Flow
 
-```mermaid
-sequenceDiagram
-    actor User
-    participant App as ApplicationApp
-    participant Login as LoginWindow
-    participant Auth as AuthService
-    participant Repo as IRepository
-    participant Main as MainWindow / MainVM
-    participant Theme as ThemeService
-    participant Loc as LocalizationService
+Рисунок 2.3: [исходник](sequence_diagram.drawio) и [экспорт](sequence_diagram.png). Семь участников. `ApplicationApp` получает контейнер от `CompositionRoot.Build()`. Внутри `ShowLogin()` приложение запрашивает у контейнера `LoginWindow` и вызывает `ShowDialog()`.
 
-    User->>App: Launch application
-    App->>Theme: new ThemeService()
-    App->>App: InitializeComponent()
-    App->>App: Register global cursor handler
-    App->>App: ShowLogin()
-
-    App->>Repo: new PostgreSQLRepEF() / JsonRep()
-    App->>Auth: new AuthService(repo)
-    App->>Login: new LoginWindow(auth)
-    Login->>Auth: (binds to AuthService)
-    App->>Login: ShowDialog()
-
-    alt User enters credentials
-        User->>Login: Login + Password
-        Login->>Auth: Login(login, pass)
-        Auth->>Auth: hash = HashPassword(pass)
-        Auth->>Repo: GetUserByLogin(login)
-        Repo-->>Auth: User / null
-        Auth->>Auth: Verify hash == user.PasswordHash
-        Auth->>Repo: SetCurrentUser(user.Id) (if EF/ADO/JSON)
-        Auth-->>Login: User / null
-        alt Success
-            Login-->>App: DialogResult = true
-            App->>App: OpenCatalog(repo, auth)
-        else Failure
-            Login-->>User: Show error "Invalid credentials"
-        end
-    else User closes window
-        Login-->>App: DialogResult = false
-        App->>App: Shutdown()
-    end
-```
+- `loop`: пока окно открыто, пользователь может повторить попытку. `LoginWindow` вызывает `Login`, служба запрашивает пользователя по логину и проверяет пароль, только если пользователь найден.
+- `alt`: при успехе служба запоминает пользователя, окно устанавливает `DialogResult = true`. При отказе служба возвращает `null`, окно вызывает собственный `ShowError` и остаётся открытым.
+- `opt`: закрытие без входа завершает приложение. При успешном входе `OpenCatalog()` получает у контейнера модель представления и `MainWindow`, связывает их через `DataContext` и вызывает `Show()`.
 
 ---
 

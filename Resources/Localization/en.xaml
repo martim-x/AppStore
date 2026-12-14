@@ -93,7 +93,7 @@
   <sys:String x:Key="DeleteBtn">Delete</sys:String>
   <sys:String x:Key="RestoreConfirmTitle">Restore Defaults?</sys:String>
   <sys:String x:Key="RestoreConfirmMsg"
-    >This will replace all apps with the original 12 seed apps.</sys:String
+    >Restore the 12 original apps? This removes installations and ratings for all users. Accounts and profiles will be kept.</sys:String
   >
   <sys:String x:Key="RestoreBtn">Restore</sys:String>
   <!-- Empty state -->

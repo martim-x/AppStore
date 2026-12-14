@@ -35,8 +35,7 @@ namespace AppStore.IntegrationTests
             {
                 ["DB_HOST"] = "localhost",
                 ["DB_PORT_FROM"] = "5433",
-                // Отдельная БД: тест RestoreDefaults удаляет всех пользователей,
-                // и при работе по рабочей базе стирает демо-учётки и оценки.
+                // Восстановление заменяет каталог и удаляет установки и оценки.
                 ["DB_NAME"] = "appstore_test",
                 ["DB_ADMIN"] = "postgres",
                 ["DB_ADMIN_PASS"] = "changeme"
@@ -296,64 +295,63 @@ namespace AppStore.IntegrationTests
         }
 
         [Fact]
-        public void RestoreDefaults_ResetsDatabase()
+        public void RestoreDefaults_AdminReplacesAppsAndPreservesProfile()
         {
-            // Create a fresh repository for this test to avoid interference from other tests
-            var connectionString = Settings.Instance.ConnectionString;
-            var options = new DbContextOptionsBuilder<PostgreDbContext>()
-                .UseNpgsql(connectionString)
-                .Options;
-            var dbContext = new PostgreDbContext(options);
-            var freshRepo = new PostgreSQLRepEF(Guid.Empty);
-            var repoField = typeof(PostgreSQLRepEF).GetField("_db", BindingFlags.NonPublic | BindingFlags.Instance);
-            repoField?.SetValue(freshRepo, dbContext);
-
-            // Normalize DB state first — other tests may leave extra rows behind,
-            // so capture the baseline AFTER a restore, not before.
-            freshRepo.RestoreDefaults();
-
-            // Deterministic baseline = seed data (2 users, 12 apps)
-            var baselineUserCount = freshRepo.GetAllUsers().Count;
-            var baselineAppCount = freshRepo.GetAllApps().Count;
-
-            // Add test data
-            freshRepo.AddApp(new App
+            var admin = _repository.GetAllUsers().First(u => u.Role == UserRole.Admin);
+            _repository.SetCurrentUser(admin.Id);
+            var client = new User { Login = $"keep_{Guid.NewGuid():N}", FirstName = "Мария" };
+            _repository.AddUser(client);
+            var profileId = client.ProfileId;
+            try
             {
-                ShortName = "Test",
-                FullName = "Test",
-                Description = "Test",
-                Developer = "Test",
-                Category = "Test",
-                Rating = 4.0,
-                RatingCount = 10,
-                Price = 10,
-                Version = "1.0",
-                SizeMB = 10,
-                Country = "US",
-                AgeRating = "4+",
-                Color = "#FF0000",
-                IsFeatured = false,
-                IsInStock = true,
-                DiscountPercent = null,
-                ReleaseDate = DateTime.Now,
-                Tags = new List<string> { "test" }
-            });
-            freshRepo.AddUser(new User { Login = "testuser", PasswordHash = "hash", Role = UserRole.User });
+                var before = _dbContext.Users.Select(u => u.Id).ToList();
+                var app = new App { ShortName = "Extra", FullName = "Extra", ReleaseDate = DateTime.Now };
+                _repository.AddApp(app);
+                _repository.DownloadApp(app.Id);
+                _repository.RateApp(app.Id, 4);
+                _repository.RestoreDefaults();
 
-            // Verify data was added
-            freshRepo.GetAllApps().Count.Should().Be(baselineAppCount + 1);
-            freshRepo.GetAllUsers().Count.Should().Be(baselineUserCount + 1);
+                _dbContext.ChangeTracker.Clear();
+                _dbContext.Apps.Count().Should().Be(12);
+                _dbContext.Apps.Any(a => a.Id == app.Id).Should().BeFalse();
+                _dbContext.AppRatings.Any().Should().BeFalse();
+                _dbContext.UserAppLinks.Any().Should().BeFalse();
+                _dbContext.Users.Select(u => u.Id).ToList().Should().BeEquivalentTo(before);
+                var saved = _repository.GetUserByLogin(client.Login)!;
+                saved.Id.Should().Be(client.Id);
+                saved.ProfileId.Should().Be(profileId);
+                saved.FirstName.Should().Be("Мария");
+            }
+            finally
+            {
+                _dbContext.Users.Where(u => u.Id == client.Id).ExecuteDelete();
+            }
+        }
 
-            // Restore defaults
-            freshRepo.RestoreDefaults();
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void RestoreDefaults_RejectsGuestAndClient(bool signedIn)
+        {
+            var client = _repository.GetAllUsers().First(u => u.Role == UserRole.User);
+            _repository.SetCurrentUser(signedIn ? client.Id : null);
+            var ids = _dbContext.Apps.Select(a => a.Id).ToList();
+            Assert.Throws<UnauthorizedAccessException>(() => _repository.RestoreDefaults());
+            _dbContext.Apps.Select(a => a.Id).ToList().Should().BeEquivalentTo(ids);
+        }
 
-            // Verify restored to seed state
-            freshRepo.GetAllUsers().Count.Should().Be(baselineUserCount);
-            freshRepo.GetAllApps().Count.Should().Be(baselineAppCount);
-            freshRepo.GetAllUsers().Should().Contain(u => u.Login == "admin");
-            freshRepo.GetAllUsers().Should().Contain(u => u.Login == "user");
-
-            dbContext.Dispose();
+        [Fact]
+        public void AdoRepository_RestoreDefaults_RequiresAdminAndKeepsUsers()
+        {
+            EnsureAdoTestEnvironment();
+            var ado = new PostgreSQLRepADO();
+            var users = ado.GetAllUsers();
+            ado.SetCurrentUser(users.First(u => u.Role == UserRole.User).Id);
+            Assert.Throws<UnauthorizedAccessException>(() => ado.RestoreDefaults());
+            ado.SetCurrentUser(users.First(u => u.Role == UserRole.Admin).Id);
+            ado.RestoreDefaults();
+            ado.GetAllApps().Should().HaveCount(12);
+            ado.GetAllUsers().Select(u => u.Id).Should().BeEquivalentTo(users.Select(u => u.Id));
         }
 
         // ── QA-001: оценки и регистрация ─────────────────────────────────────

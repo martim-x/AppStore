@@ -162,6 +162,9 @@ namespace Project.Views
 
         private void OnRestoreData(object sender, RoutedEventArgs e)
         {
+            if (!Vm.RestoreDefaultsCommand.CanExecute(null))
+                return;
+
             FilterPopup.IsOpen = false;
 
             var dlg = new ConfirmDialog(

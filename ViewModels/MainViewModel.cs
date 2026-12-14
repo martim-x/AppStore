@@ -457,9 +457,13 @@ namespace Project.ViewModels
             });
             RestoreDefaultsCommand = new RelayCommand(() =>
             {
+                if (!IsAdmin)
+                    return;
+
                 _repo.RestoreDefaults();
+                _undoRedo.Clear();
                 Reload();
-            });
+            }, () => IsAdmin);
             LogoutCommand = new RelayCommand(() =>
             {
                 _undoRedo.Clear();

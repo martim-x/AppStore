@@ -717,6 +717,7 @@
             HorizontalAlignment="Stretch"
             MinHeight="36"
             Click="OnRestoreData"
+            Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}"
           >
             <TextBlock Text="{DynamicResource RestoreData}" FontSize="13" />
           </Button>

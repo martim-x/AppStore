@@ -455,27 +455,15 @@ namespace AppStore.Core.Data
             connection.Open();
 
             using var tx = connection.BeginTransaction();
-            try
-            {
-                using (var clearLinks = new NpgsqlCommand("delete from users_apps", connection, tx))
-                    clearLinks.ExecuteNonQuery();
+            using var role = new NpgsqlCommand("select role from users where id = @id", connection, tx);
+            role.Parameters.AddWithValue("id", _userId);
+            if (_userId == Guid.Empty || role.ExecuteScalar() is not int value || value != (int)UserRole.Admin)
+                throw new UnauthorizedAccessException();
 
-                using (var clearApps = new NpgsqlCommand("delete from apps", connection, tx))
-                    clearApps.ExecuteNonQuery();
-
-                using (var clearUsers = new NpgsqlCommand("delete from users", connection, tx))
-                    clearUsers.ExecuteNonQuery();
-
-                tx.Commit();
-            }
-            catch
-            {
-                tx.Rollback();
-                throw;
-            }
-
-            SeedUsersToDb();
-            SeedAppsToDb();
+            using var clearApps = new NpgsqlCommand("delete from apps", connection, tx);
+            clearApps.ExecuteNonQuery();
+            SeedAppsToDb(connection, tx);
+            tx.Commit();
         }
 
         // =========================
@@ -852,20 +840,17 @@ namespace AppStore.Core.Data
                 hasUsers = (bool)usersCmd.ExecuteScalar()!;
 
             if (!hasApps)
-                SeedAppsToDb();
+                SeedAppsToDb(connection, null);
 
             if (!hasUsers)
                 SeedUsersToDb();
         }
 
-        private void SeedAppsToDb()
+        private static void SeedAppsToDb(NpgsqlConnection connection, NpgsqlTransaction? tx)
         {
-            using var connection = new NpgsqlConnection(_connectionString);
-            connection.Open();
-
             foreach (var app in SeedApps())
             {
-                ResolveDictionaries(connection, null, app);
+                ResolveDictionaries(connection, tx, app);
 
                 using var command = new NpgsqlCommand(
                     """
@@ -884,7 +869,7 @@ namespace AppStore.Core.Data
                         @discount_percent, @release_date, @logo
                     )
                     """,
-                    connection
+                    connection, tx
                 );
 
                 FillAppParameters(command, app);
@@ -892,7 +877,7 @@ namespace AppStore.Core.Data
                 command.Parameters.AddWithValue("logo", logoBytes ?? (object)DBNull.Value);
 
                 command.ExecuteNonQuery();
-                ReplaceTags(connection, null, app);
+                ReplaceTags(connection, tx, app);
             }
         }
 

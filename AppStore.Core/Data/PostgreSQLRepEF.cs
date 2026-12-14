@@ -559,13 +559,18 @@ namespace AppStore.Core.Data
 
         public override void RestoreDefaults()
         {
-            _db.UserAppLinks.RemoveRange(_db.UserAppLinks);
-            _db.Apps.RemoveRange(_db.Apps);
-            _db.Users.RemoveRange(_db.Users);
-            _db.SaveChanges();
+            if (_userId == Guid.Empty || !_db.Users.Any(u => u.Id == _userId && u.Role == UserRole.Admin))
+                throw new UnauthorizedAccessException();
 
-            SeedUsersToDb();
-            SeedAppsToDb();
+            _db.Database.CreateExecutionStrategy().Execute(() =>
+            {
+                using var tx = _db.Database.BeginTransaction();
+                // Установки, оценки и связи с тегами удаляются каскадно.
+                _db.Apps.ExecuteDelete();
+                _db.ChangeTracker.Clear();
+                SeedAppsToDb();
+                tx.Commit();
+            });
         }
 
         public override List<User> GetAllUsers()

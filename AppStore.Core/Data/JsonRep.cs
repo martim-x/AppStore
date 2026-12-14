@@ -179,13 +179,14 @@ namespace AppStore.Core.Data
 
         public override void RestoreDefaults()
         {
+            if (!_usersCache.Any(u => u.Id == _currentUserId && u.Role == UserRole.Admin))
+                throw new UnauthorizedAccessException();
+
             _appsCache = SeedApps();
-            _usersCache = SeedUsers();
             _usersAppsCache = SeedUsersApps();
             _ratingsCache = new List<AppRating>();
 
             SaveApps();
-            SaveUsers();
             SaveUsersApps();
             SaveRatings();
             SaveBufferFiles();

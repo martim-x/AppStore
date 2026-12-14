@@ -105,6 +105,14 @@ public class InputTextLayoutTests
         Assert.All(hosts, host => Assert.NotEqual("Center", (string?)host.Attribute("VerticalAlignment")));
     }
 
+    [Fact]
+    public void RestoreButton_IsVisibleOnlyToAdmin()
+    {
+        var button = LoadXaml(Path.Combine("Views", "MainWindow.xaml"))
+            .Descendants(Presentation + "Button").Single(b => (string?)b.Attribute("Click") == "OnRestoreData");
+        Assert.Equal("{Binding IsAdmin, Converter={StaticResource BoolToVis}}", (string?)button.Attribute("Visibility"));
+    }
+
     private static XElement FindTextBox(XDocument document, string bindingProperty) =>
         document.Descendants(Presentation + "TextBox")
             .Single(element => ((string?)element.Attribute("Text"))?.Contains($"Binding {bindingProperty},", StringComparison.Ordinal) == true);
