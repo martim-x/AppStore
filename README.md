@@ -30,10 +30,10 @@
 | **БД** | PostgreSQL 16 (Docker) |
 | **ORM** | Entity Framework Core 8 + Npgsql |
 | **Альтернативы БД** | ADO.NET (Npgsql), JSON (файловое хранилище) |
-| **DI/Конфигурация** | Ручная (планируется Microsoft.Extensions.DI) |
+| **DI/Конфигурация** | Microsoft.Extensions.DependencyInjection, CompositionRoot |
 | **Тестирование** | xUnit, Moq, PostgreSQL 16 service container |
 | **Сборка** | MSBuild / `dotnet build` |
-| **Документация** | bsstu-report (ГОСТ/СТП БГТУ 001-2019) |
+| **Документация** | Пояснительная записка и схемы draw.io |
 
 ---
 
@@ -79,8 +79,8 @@
 
 ### 1. Клонирование и настройка
 ```bash
-git clone <repo-url>
-cd AppStore-Coursework
+git clone https://github.com/martim-x/AppStore.git
+cd AppStore
 cp .env.example .env   # отредактировать при необходимости
 ```
 
@@ -108,7 +108,7 @@ dotnet run --project Project.csproj
 ## Структура репозитория
 
 ```
-AppStore-Coursework/
+AppStore/
 ├── ApplicationApp.xaml(.cs)      # Точка входа, навигация Login↔Catalog
 ├── Commands/                     # RelayCommand, AppCommands (Undo/Redo)
 ├── Converters/                   # Value converters для XAML binding
@@ -146,8 +146,6 @@ AppStore-Coursework/
 ├── tests/
 │   ├── unit/                     # xUnit юнит-тесты
 │   └── integration/              # Интеграционные тесты (PostgreSQL 16 service container)
-├── BACKLOG.md                    # План работ и задачи
-├── PROJECT_PLAN.md               # Календарный план (по заданию)
 └── README.md                     # Этот файл
 ```
 
@@ -196,10 +194,10 @@ APP_ENV=Development
 dotnet test
 
 # Только юнит-тесты
-dotnet test tests/unit
+dotnet test tests/unit/AppStore.UnitTests/AppStore.UnitTests.csproj
 
 # Только интеграционные (требует Docker)
-dotnet test tests/integration
+dotnet test tests/integration/AppStore.IntegrationTests/AppStore.IntegrationTests.csproj
 
 # С покрытием
 dotnet test --collect:"XPlat Code Coverage"
@@ -217,18 +215,8 @@ dotnet test --collect:"XPlat Code Coverage"
 | `docs/FR_NFR.md` | Функциональные и нефункциональные требования |
 | `docs/DATABASE.md` | ER-диаграмма, схема БД, миграции |
 | `docs/CONFIGURATION.md` | Settings.cs, .env, appsettings.json |
-| `docs/UML/` | Use Case, Class, Sequence диаграммы (Mermaid) |
-| `docs/PROJECT_PLAN.md` | Календарный план выполнения |
-| `BACKLOG.md` | Детальный бэклог задач |
-
----
-
-## Генерация отчёта (bsstu-report)
-
-```bash
-cd ~/Documents/VisualStudioCodeRepos/BstuReportBuilder
-/opt/homebrew/bin/python3 -m app build report.json -o ../AppStore-Coursework/Курсовая_Марушко.docx --pdf --check
-```
+| `docs/UML/` | Диаграммы вариантов использования, классов, последовательности и схема БД (draw.io и PNG) |
+| [Пояснительная записка](docs/Марушко_Т.Ф._ИСиТ_3к_2гр.docx) | Курсовой проект и руководство пользователя |
 
 ---
 
@@ -243,4 +231,3 @@ cd ~/Documents/VisualStudioCodeRepos/BstuReportBuilder
 - **Студент**: Марушко Тимофей Федорович
 - **Группа**: ИСиТ 3к 2гр
 - **Руководитель**: Савельева М.Г.
-- **Email**: (уточнить у пользователя)
