@@ -2,7 +2,7 @@ using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Media;
+
 using Project.Services;
 
 namespace Project.Views
@@ -11,11 +11,19 @@ namespace Project.Views
     {
         private readonly IAuthService _auth;
         private bool _registerMode;
+        private readonly FormFields _fields = new();
 
         public LoginWindow(IAuthService auth)
         {
             _auth = auth ?? throw new ArgumentNullException(nameof(auth));
             InitializeComponent();
+            _fields.Add(LoginBox, () => ValidationService.Check(_registerMode ? "RegisterLogin" : "Login", LoginBox.Text), LoginFieldBorder);
+            _fields.Add(PassBox, () => ValidationService.Check(_registerMode ? "NewPassword" : "Password", PassBox.Password), PassFieldBorder);
+            _fields.Add(ConfirmBox, () => ValidationService.Check("Confirm", ConfirmBox.Password, PassBox.Password), ConfirmFieldBorder);
+            PassBox.PasswordChanged += (_, _) =>
+            {
+                if (_registerMode && ConfirmBox.Password.Length > 0) _fields.Recheck(ConfirmBox);
+            };
             LoginBox.Focus();
         }
 
@@ -29,6 +37,8 @@ namespace Project.Views
 
         private void TryLogin()
         {
+            ErrorBorder.Visibility = Visibility.Collapsed;
+            if (!_fields.Validate()) return;
             var login = LoginBox.Text.Trim();
             var password = PassBox.Password;
 
@@ -57,12 +67,6 @@ namespace Project.Views
         /// </summary>
         private void TryRegister(string login, string password)
         {
-            if (password != ConfirmBox.Password)
-            {
-                ShowError("RegisterErrorPasswordMismatch");
-                return;
-            }
-
             var result = _auth.Register(login, password);
 
             if (result.Success)
@@ -72,7 +76,9 @@ namespace Project.Views
                 return;
             }
 
-            ShowError(result.ErrorKey ?? "LoginError");
+            if (result.ErrorKey == "RegisterErrorLoginTaken")
+                _fields.Reject(LoginBox, result.ErrorKey);
+            else ShowError(result.ErrorKey ?? "LoginError");
         }
 
         /// <summary>Показать локализованное сообщение об ошибке и подсветить поля.</summary>
@@ -82,12 +88,7 @@ namespace Project.Views
             ErrorBorder.Visibility = Visibility.Visible;
 
             PassBox.Clear();
-            ConfirmBox.Clear();
-
-            var errorBrush = new SolidColorBrush(Color.FromRgb(255, 59, 48));
-            LoginFieldBorder.BorderBrush = errorBrush;
-            PassFieldBorder.BorderBrush = errorBrush;
-            ConfirmFieldBorder.BorderBrush = errorBrush;
+            _fields.Reject(PassBox, resourceKey);
         }
 
         private static string Localized(string resourceKey) =>
@@ -113,20 +114,14 @@ namespace Project.Views
             ConfirmBox.Clear();
 
             PassBox.Focus();
+            _fields.Reset();
         }
 
         private void OnFieldFocus(object sender, RoutedEventArgs e)
         {
-            // Reset red borders on focus
-            LoginFieldBorder.BorderBrush = new SolidColorBrush(Color.FromRgb(0, 114, 247));
-            PassFieldBorder.BorderBrush = new SolidColorBrush(Color.FromRgb(0, 114, 247));
             ErrorBorder.Visibility = Visibility.Collapsed;
         }
 
-        private void OnFieldBlur(object sender, RoutedEventArgs e)
-        {
-            LoginFieldBorder.BorderBrush = new SolidColorBrush(Color.FromRgb(230, 230, 230));
-            PassFieldBorder.BorderBrush = new SolidColorBrush(Color.FromRgb(230, 230, 230));
-        }
+
     }
 }

@@ -179,11 +179,13 @@ namespace AppStore.UnitTests.Services
         {
             var user = new User { Id = Guid.NewGuid(), Login = "testuser", PasswordHash = HashOldPass, Role = UserRole.User };
             _repoMock.Setup(r => r.GetUserByLogin("testuser")).Returns(user);
-            _passwordHasherMock.Setup(h => h.HashPassword("newpass")).Returns(HashNewPass);
+            _passwordHasherMock.Setup(h => h.HashPassword("newpass1")).Returns(HashNewPass);
 
             _authService.Login("testuser", "oldpass");
 
-            _authService.ChangePassword("oldpass", "newpass");
+            Action tooShort = () => _authService.ChangePassword("oldpass", "newpass");
+            tooShort.Should().Throw<ArgumentException>();
+            _authService.ChangePassword("oldpass", "newpass1");
 
             user.PasswordHash.Should().Be(HashNewPass);
             _repoMock.Verify(r => r.UpdateUser(user), Times.Once);

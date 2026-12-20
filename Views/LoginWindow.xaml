@@ -95,7 +95,6 @@
           Padding="8,4"
           CaretBrush="{DynamicResource AccentBlueBrush}"
           GotFocus="OnFieldFocus"
-          LostFocus="OnFieldBlur"
           KeyDown="OnKeyDown"
         >
           <TextBox.Template>
@@ -129,7 +128,6 @@
           Padding="8,4"
           CaretBrush="{DynamicResource AccentBlueBrush}"
           GotFocus="OnFieldFocus"
-          LostFocus="OnFieldBlur"
           KeyDown="OnKeyDown"
         >
           <PasswordBox.Template>
@@ -164,7 +162,6 @@
             Padding="8,4"
             CaretBrush="{DynamicResource AccentBlueBrush}"
             GotFocus="OnFieldFocus"
-            LostFocus="OnFieldBlur"
             KeyDown="OnKeyDown"
           >
             <PasswordBox.Template>

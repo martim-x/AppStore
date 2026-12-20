@@ -1,5 +1,6 @@
 <Window
   x:Class="Project.Views.AddEditWindow"
+  xmlns:conv="clr-namespace:Project.Converters"
   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   Width="520"
@@ -12,6 +13,9 @@
   WindowStartupLocation="CenterOwner"
   ResizeMode="CanResize"
 >
+  <Window.Resources>
+    <conv:FormNumberConverter x:Key="FormNumber" />
+  </Window.Resources>
   <Grid Margin="20">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto" />
@@ -143,7 +147,7 @@
             <TextBox
               Style="{DynamicResource FormTextBoxStyle}"
               BorderBrush="{DynamicResource DividerBrush}"
-              Text="{Binding App.Price, StringFormat={}{0:F2}, UpdateSourceTrigger=PropertyChanged}"
+              Text="{Binding App.Price, Converter={StaticResource FormNumber}, StringFormat={}{0:F2}, UpdateSourceTrigger=PropertyChanged}"
             Height="36"
             />
           </StackPanel>
@@ -156,7 +160,7 @@
             <TextBox
               Style="{DynamicResource FormTextBoxStyle}"
               BorderBrush="{DynamicResource DividerBrush}"
-              Text="{Binding App.Rating, StringFormat={}{0:F1}, UpdateSourceTrigger=PropertyChanged}"
+              Text="{Binding App.Rating, Converter={StaticResource FormNumber}, StringFormat={}{0:F1}, UpdateSourceTrigger=PropertyChanged}"
             Height="36"
             />
           </StackPanel>
@@ -185,7 +189,7 @@
             <TextBox
               Style="{DynamicResource FormTextBoxStyle}"
               BorderBrush="{DynamicResource DividerBrush}"
-              Text="{Binding App.SizeMB, StringFormat={}{0:F0}, UpdateSourceTrigger=PropertyChanged}"
+              Text="{Binding App.SizeMB, Converter={StaticResource FormNumber}, UpdateSourceTrigger=PropertyChanged}"
             Height="36"
             />
           </StackPanel>
@@ -220,7 +224,8 @@
               Foreground="{DynamicResource TitleTextBrush}"
               BorderThickness="1"
               BorderBrush="{DynamicResource DividerBrush}"
-              SelectedItem="{Binding App.AgeRating}"
+              SelectedValuePath="Content"
+              SelectedValue="{Binding App.AgeRating, Mode=TwoWay}"
               Padding="10,7"
               FontSize="13"
             >
@@ -240,7 +245,7 @@
         <TextBox
           Style="{DynamicResource FormTextBoxStyle}"
           BorderBrush="{DynamicResource DividerBrush}"
-          Text="{Binding App.DiscountPercent, UpdateSourceTrigger=PropertyChanged}"
+          Text="{Binding App.DiscountPercent, Converter={StaticResource FormNumber}, UpdateSourceTrigger=PropertyChanged}"
           Margin="0,0,0,14"
         Height="36"
         />

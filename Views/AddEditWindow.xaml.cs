@@ -47,6 +47,9 @@ namespace Project.Views
                 }
             };
             DataContext = vm;
+            var fields = new FormFields();
+            fields.AddBoundFields(this);
+            vm.ValidateForm = fields.Validate;
             Title = "Add New App";
         }
 

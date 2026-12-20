@@ -50,6 +50,14 @@ namespace Project.Views
             vm.GetOldPassword = () => OldPasswordBox.Password;
             vm.GetNewPassword = () => NewPasswordBox.Password;
             DataContext = vm;
+            var profile = new FormFields();
+            profile.AddBoundFields(this);
+            vm.ValidateProfile = profile.Validate;
+            var passwords = new FormFields();
+            passwords.Add(OldPasswordBox, () => ValidationService.Check("Password", OldPasswordBox.Password), OldPwBorder);
+            passwords.Add(NewPasswordBox, () => ValidationService.Check("NewPassword", NewPasswordBox.Password), NewPwBorder);
+            vm.ValidatePasswords = passwords.Validate;
+            vm.OldPasswordRejected = () => passwords.Reject(OldPasswordBox, "FieldOldPassword");
 
             // Позиционирование: WindowStartupLocation=CenterOwner в XAML —
             // окно настроек всплывает по центру главного окна

@@ -93,17 +93,9 @@ namespace Project.Services
         {
             var normalizedLogin = (login ?? string.Empty).Trim();
 
-            if (normalizedLogin.Length == 0)
-                return RegistrationResult.Fail("RegisterErrorLoginRequired");
-
-            if (normalizedLogin.Length < 3)
-                return RegistrationResult.Fail("RegisterErrorLoginShort");
-
-            if (normalizedLogin.Length > 32)
-                return RegistrationResult.Fail("RegisterErrorLoginLong");
-
-            if (string.IsNullOrEmpty(password) || password.Length < 8)
-                return RegistrationResult.Fail("RegisterErrorPasswordShort");
+            var error = ValidationService.Check("RegisterLogin", normalizedLogin)
+                ?? ValidationService.Check("NewPassword", password);
+            if (error != null) return RegistrationResult.Fail(error);
 
             if (_repo.GetUserByLogin(normalizedLogin) != null)
                 return RegistrationResult.Fail("RegisterErrorLoginTaken");
@@ -178,6 +170,10 @@ namespace Project.Services
             if (_currentUser == null)
                 throw new InvalidOperationException("No user is logged in.");
 
+            var error = ValidationService.Check("FirstName", firstName)
+                ?? ValidationService.Check("LastName", lastName)
+                ?? ValidationService.Check("Email", email);
+            if (error != null) throw new ArgumentException(error);
             _currentUser.FirstName = firstName;
             _currentUser.LastName = lastName;
             _currentUser.Email = email;
@@ -212,6 +208,8 @@ namespace Project.Services
             if (!VerifyPassword(oldPassword, _currentUser.PasswordHash))
                 throw new UnauthorizedAccessException("Old password is incorrect.");
 
+            if (ValidationService.Check("NewPassword", newPassword) is string error)
+                throw new ArgumentException(error, nameof(newPassword));
             _currentUser.PasswordHash = _passwordHasher.HashPassword(newPassword);
             _repo.UpdateUser(_currentUser);
         }

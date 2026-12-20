@@ -40,6 +40,7 @@ namespace Project.ViewModels
             };
 
         public ICommand SaveCommand { get; }
+        public Func<bool>? ValidateForm { get; set; }
         public ICommand CancelCommand { get; }
         public ICommand DeleteCommand { get; }
         public Action? OnSaved { get; set; }
@@ -69,7 +70,7 @@ namespace Project.ViewModels
         {
             _repo = repo;
             Reset();
-            SaveCommand = new RelayCommand(Save, () => !string.IsNullOrWhiteSpace(App.ShortName));
+            SaveCommand = new RelayCommand(Save);
             CancelCommand = new RelayCommand(() => OnCancelled?.Invoke());
             // REPORT-007: удалять каталог может только администратор — форма
             // доступна только роли Admin, удаление допустимо в режиме правки.
@@ -98,6 +99,7 @@ namespace Project.ViewModels
 
         private void Save()
         {
+            if (ValidateForm?.Invoke() == false || string.IsNullOrWhiteSpace(App.ShortName)) return;
             if (_isEditMode)
                 _repo.UpdateApp(App);
             else

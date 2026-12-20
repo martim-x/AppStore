@@ -69,6 +69,9 @@ namespace Project.ViewModels
         // Delegates for password retrieval from code-behind (PasswordBox can't bind)
         public Func<string>? GetOldPassword { get; set; }
         public Func<string>? GetNewPassword { get; set; }
+        public Func<bool>? ValidateProfile { get; set; }
+        public Func<bool>? ValidatePasswords { get; set; }
+        public Action? OldPasswordRejected { get; set; }
 
         public ProfileViewModel(IAuthService auth, IThemeService theme,
                                 IHealthCheckService? health = null)
@@ -116,6 +119,7 @@ namespace Project.ViewModels
 
         private void SaveProfile()
         {
+            if (ValidateProfile?.Invoke() == false) return;
             try
             {
                 _auth.UpdateProfile(FirstName, LastName, Email);
@@ -129,6 +133,7 @@ namespace Project.ViewModels
 
         private void ChangePassword()
         {
+            if (ValidatePasswords?.Invoke() == false) return;
             var oldPw = GetOldPassword?.Invoke() ?? "";
             var newPw = GetNewPassword?.Invoke() ?? "";
 
@@ -145,6 +150,7 @@ namespace Project.ViewModels
             }
             catch (UnauthorizedAccessException)
             {
+                OldPasswordRejected?.Invoke();
                 StatusMessage = "Old password is incorrect";
             }
             catch (Exception ex)

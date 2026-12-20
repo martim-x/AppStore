@@ -144,4 +144,18 @@
   <sys:String x:Key="YourRating">Your rating:</sys:String>
   <sys:String x:Key="LanguageLabel">Interface language</sys:String>
   <sys:String x:Key="LanguageHint">Russian or English</sys:String>
+  <sys:String x:Key="FieldRequired">Fill in this field</sys:String>
+  <sys:String x:Key="FieldInvalid">Check this value</sys:String>
+  <sys:String x:Key="FieldLimit60">Use up to 60 characters</sys:String>
+  <sys:String x:Key="FieldLimit80">Use up to 80 characters</sys:String>
+  <sys:String x:Key="FieldLimit120">Use up to 120 characters</sys:String>
+  <sys:String x:Key="FieldEmail">Enter an address like name@example.com</sys:String>
+  <sys:String x:Key="FieldTagLimit">Use up to 60 characters per tag</sys:String>
+  <sys:String x:Key="FieldAge">Select an age rating from the list</sys:String>
+  <sys:String x:Key="FieldHex">Use #RRGGBB or #AARRGGBB</sys:String>
+  <sys:String x:Key="FieldVersion">Enter a version such as 1.0 or 2.1.0-beta</sys:String>
+  <sys:String x:Key="FieldDiscount">Enter a discount from 0 to 100%</sys:String>
+  <sys:String x:Key="FieldRating">Enter a rating from 0 to 5</sys:String>
+  <sys:String x:Key="FieldNumber">Enter a number greater than or equal to zero</sys:String>
+  <sys:String x:Key="FieldOldPassword">Current password is incorrect</sys:String>
 </ResourceDictionary>

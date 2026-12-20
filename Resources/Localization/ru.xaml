@@ -142,4 +142,18 @@
   <sys:String x:Key="YourRating">Ваша оценка:</sys:String>
   <sys:String x:Key="LanguageLabel">Язык интерфейса</sys:String>
   <sys:String x:Key="LanguageHint">Русский или английский</sys:String>
+  <sys:String x:Key="FieldRequired">Заполните поле</sys:String>
+  <sys:String x:Key="FieldInvalid">Проверьте введённое значение</sys:String>
+  <sys:String x:Key="FieldLimit60">Не более 60 символов</sys:String>
+  <sys:String x:Key="FieldLimit80">Не более 80 символов</sys:String>
+  <sys:String x:Key="FieldLimit120">Не более 120 символов</sys:String>
+  <sys:String x:Key="FieldEmail">Введите адрес вида name@example.com</sys:String>
+  <sys:String x:Key="FieldTagLimit">Каждый тег должен содержать не более 60 символов</sys:String>
+  <sys:String x:Key="FieldAge">Выберите возрастной рейтинг из списка</sys:String>
+  <sys:String x:Key="FieldHex">Введите цвет в формате #RRGGBB или #AARRGGBB</sys:String>
+  <sys:String x:Key="FieldVersion">Введите версию, например 1.0 или 2.1.0-beta</sys:String>
+  <sys:String x:Key="FieldDiscount">Введите скидку от 0 до 100 %</sys:String>
+  <sys:String x:Key="FieldRating">Введите рейтинг от 0 до 5</sys:String>
+  <sys:String x:Key="FieldNumber">Введите число не меньше нуля</sys:String>
+  <sys:String x:Key="FieldOldPassword">Текущий пароль неверен</sys:String>
 </ResourceDictionary>
