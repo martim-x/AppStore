@@ -596,8 +596,9 @@ namespace Project.ViewModels
             if (_selectedCategory == "Categories")
                 return all.OrderBy(a => a.ShortName);
 
-            // Resolve nav key → category string
-            NavCategoryMap.TryGetValue(_selectedCategory, out var dbCat);
+            // Плитки передают название категории, боковое меню — ключ навигации.
+            if (!NavCategoryMap.TryGetValue(_selectedCategory, out var dbCat))
+                dbCat = _selectedCategory;
 
             // Build filtered query
             IEnumerable<App> query = all;
