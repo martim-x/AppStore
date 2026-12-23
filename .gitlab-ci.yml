@@ -84,7 +84,7 @@ package:
     - windows
   # Use Windows Server Core image for Docker Windows runners; ignored on shell runners
   image: mcr.microsoft.com/dotnet/sdk:8.0-windowsservercore-ltsc2022
-  needs: [test:unit, test:integration]
+  needs: ["test:unit", "test:integration"]
   script:
     - dotnet publish Project.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableWindowsTargeting=true -o ./publish
   artifacts:
