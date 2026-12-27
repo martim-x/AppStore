@@ -48,6 +48,12 @@ namespace AppStore.Core.Data
     /// <summary>Справочник категорий каталога (Design, Games, Productivity, …).</summary>
     public class CatalogCategory
     {
+        public static IReadOnlyList<string> AvailableNames { get; } =
+        [
+            "Development", "Design", "Productivity", "Games", "Media",
+            "Social", "Utilities", "Education", "Finance", "Health"
+        ];
+
         public Guid Id { get; set; } = Guid.NewGuid();
         public string Name { get; set; } = string.Empty;
 

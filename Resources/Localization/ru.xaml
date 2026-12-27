@@ -8,12 +8,8 @@
   <sys:String x:Key="CurrentLanguage">ru</sys:String>
   <!-- Sidebar categories -->
   <sys:String x:Key="CatDiscover">Обзор</sys:String>
-  <sys:String x:Key="CatCreate">Создать</sys:String>
-  <sys:String x:Key="CatWork">Работа</sys:String>
-  <sys:String x:Key="CatPlay">Игры</sys:String>
-  <sys:String x:Key="CatDevelop">Разработка</sys:String>
   <sys:String x:Key="CatCategories">Категории</sys:String>
-  <sys:String x:Key="CatInstalled">Установленные</sys:String>
+  <sys:String x:Key="CatInstalled">Библиотека</sys:String>
   <!-- Категории приложений (данные БД локализуются конвертером CategoryConverter) -->
   <sys:String x:Key="Cat01Development">Разработка</sys:String>
   <sys:String x:Key="Cat02Design">Дизайн</sys:String>
@@ -27,24 +23,51 @@
   <sys:String x:Key="Cat10Health">Здоровье</sys:String>
   <!-- Section headers -->
   <sys:String x:Key="TopApps">Лучшие приложения</sys:String>
-  <sys:String x:Key="SeeAll">Все</sys:String>
+  <sys:String x:Key="EmptyCategory">Пусто</sys:String>
+  <sys:String x:Key="ViewCategory">Посмотреть</sys:String>
+  <sys:String x:Key="SeeAll">Показать ещё</sys:String>
   <sys:String x:Key="Filters">Фильтры</sys:String>
   <sys:String x:Key="AddApp">Добавить</sys:String>
   <sys:String x:Key="EditApp">Редактировать</sys:String>
+  <sys:String x:Key="PackageHeading">Пакет приложения</sys:String>
+  <sys:String x:Key="PackageChooseZip">Выбрать ZIP</sys:String>
+  <sys:String x:Key="PackageZipFilter">Архивы ZIP (*.zip)|*.zip</sys:String>
+  <sys:String x:Key="AppColorHex">Цвет приложения (HEX)</sys:String>
+  <sys:String x:Key="PackageReplaceZip">Изменить ZIP</sys:String>
+  <sys:String x:Key="PackageReplaceTitle">Заменить ZIP?</sys:String>
+  <sys:String x:Key="PackageReplaceMessage">Покупки сохранятся. Установленные копии не будут автоматически обновлены; для новой версии нужно удалить локальную копию и установить заново.</sys:String>
+  <sys:String x:Key="PackageReplaceConfirm">Заменить</sys:String>
+  <sys:String x:Key="PackageClearZip">Сбросить выбор</sys:String>
+  <sys:String x:Key="PackageChecking">Проверяем ZIP…</sys:String>
+  <sys:String x:Key="PackageEntryExe">Главный исполняемый файл</sys:String>
+  <sys:String x:Key="PackageSelectExe">Выберите главный EXE по его пути внутри ZIP.</sys:String>
+  <sys:String x:Key="PackageZipSize">Размер ZIP</sys:String>
+  <sys:String x:Key="PackageNumberCulture">ru</sys:String>
+  <sys:String x:Key="PackageSizeKB">КБ</sys:String>
+  <sys:String x:Key="PackageSizeMB">МБ</sys:String>
+  <sys:String x:Key="PackageInvalidZip">Архив повреждён или имеет неподдерживаемый формат. Выберите другой ZIP без пароля.</sys:String>
+  <sys:String x:Key="PackageMissingExecutable">В ZIP нет файла с расширением .exe.</sys:String>
+  <sys:String x:Key="PackageUnsafePath">В ZIP есть недопустимые или конфликтующие пути.</sys:String>
+  <sys:String x:Key="PackageEmpty">Пакет пуст.</sys:String>
+  <sys:String x:Key="PackageLimitExceeded">Превышен лимит числа файлов или распакованного размера ZIP.</sys:String>
+  <sys:String x:Key="PackageReadError">Не удалось прочитать ZIP. Проверьте доступность файла и повторите попытку.</sys:String>
+  <sys:String x:Key="PackageChanged">ZIP не прошёл проверку. Выберите архив и проверьте его заново.</sys:String>
+  <sys:String x:Key="PackageMetadataError">Не удалось загрузить данные пакета. Закройте форму и откройте карточку снова.</sys:String>
+  <sys:String x:Key="PackageSaving">Сохранение…</sys:String>
+  <sys:String x:Key="PackageSaveError">Не удалось сохранить приложение. Можно повторить попытку.</sys:String>
   <!-- Featured banner -->
+  <sys:String x:Key="FeaturedDetails">Подробнее</sys:String>
   <sys:String x:Key="FeaturedToday">ВЫБОР ДНЯ</sys:String>
   <sys:String x:Key="Download">Скачать</sys:String>
   <!-- App detail tiles -->
+  <sys:String x:Key="NoRatings">Оценок нет</sys:String>
   <sys:String x:Key="TileRatings">Оценки</sys:String>
   <sys:String x:Key="TileAge">Возраст</sys:String>
   <sys:String x:Key="TileYears">Лет</sys:String>
   <sys:String x:Key="TileDev">Разработчик</sys:String>
-  <sys:String x:Key="TileDevLabel">Разработчик</sys:String>
   <sys:String x:Key="TileLang">Язык</sys:String>
   <sys:String x:Key="TileSize">Размер</sys:String>
-  <sys:String x:Key="BtnGet">Установить</sys:String>
   <sys:String x:Key="Free">Бесплатно</sys:String>
-  <sys:String x:Key="BtnUninstall">Удалить</sys:String>
   <!-- Detail view -->
   <sys:String x:Key="Back">Назад</sys:String>
   <sys:String x:Key="EditBtn">Изменить</sys:String>
@@ -59,14 +82,13 @@
   <!-- Filter popup -->
   <sys:String x:Key="SortBy">Сортировка</sys:String>
   <sys:String x:Key="SortFeatured">Рекомендуемые</sys:String>
-  <sys:String x:Key="SortRating">Рейтинг ↓</sys:String>
-  <sys:String x:Key="SortPriceAsc">Цена ↑</sys:String>
-  <sys:String x:Key="SortPriceDesc">Цена ↓</sys:String>
-  <sys:String x:Key="SortDownloads">Загрузки</sys:String>
-  <sys:String x:Key="SortNewest">Новые</sys:String>
-  <sys:String x:Key="SortName">Имя А→Я</sys:String>
-  <sys:String x:Key="MinRating">Мин. рейтинг</sys:String>
-  <sys:String x:Key="PriceRange">Диапазон цен</sys:String>
+  <sys:String x:Key="SortRating">Рейтинг (по убыванию)</sys:String>
+  <sys:String x:Key="SortPriceAsc">Цена (по возрастанию)</sys:String>
+  <sys:String x:Key="SortPriceDesc">Цена (по убыванию)</sys:String>
+  <sys:String x:Key="SortDownloads">Загрузки (по убыванию)</sys:String>
+  <sys:String x:Key="SortNewest">Сначала новые</sys:String>
+  <sys:String x:Key="SortName">По алфавиту</sys:String>
+  <sys:String x:Key="MinRating">Минимальный рейтинг</sys:String>
   <sys:String x:Key="DownloadedOnly">Только загруженные</sys:String>
   <sys:String x:Key="ResetFilters">Сбросить фильтры</sys:String>
   <sys:String x:Key="RestoreData">Восстановить приложения</sys:String>
@@ -77,22 +99,14 @@
   <sys:String x:Key="Rating">Рейтинг</sys:String>
   <sys:String x:Key="AgeRating">Возрастной рейтинг</sys:String>
   <sys:String x:Key="Discount">Скидка %</sys:String>
-  <sys:String x:Key="TagsHint">через запятую</sys:String>
-  <sys:String x:Key="InStock">В наличии</sys:String>
+  <sys:String x:Key="TagsHint">Буквы, цифры, пробелы, + # - .; разделитель тегов ; (например: C++; 3D-дизайн)</sys:String>
+  <sys:String x:Key="InStock">Доступно в каталоге</sys:String>
   <sys:String x:Key="Featured">Рекомендуемое</sys:String>
   <sys:String x:Key="Cancel">Отмена</sys:String>
   <sys:String x:Key="Save">Сохранить</sys:String>
   <!-- Dialogs -->
-  <sys:String x:Key="EditAppTitle">Редактировать</sys:String>
-  <sys:String x:Key="DeleteAppTitle">Удалить</sys:String>
-  <sys:String x:Key="DeleteConfirmTitle">Удалить приложение?</sys:String>
-  <sys:String x:Key="DeleteConfirmMsg"
-    >Это действие нельзя отменить. Приложение будет удалено
-    навсегда.</sys:String
-  >
-  <sys:String x:Key="DeleteBtn">Удалить</sys:String>
   <sys:String x:Key="RestoreConfirmTitle">Восстановить?</sys:String>
-  <sys:String x:Key="RestoreConfirmMsg">В каталоге останутся 12 исходных приложений. Установки и оценки всех пользователей будут удалены. Учётные записи и профили сохранятся.</sys:String>
+  <sys:String x:Key="RestoreConfirmMsg">Восстановить недостающие стандартные карточки? Карточки с покупками или ZIP, балансы и локальные установки сохранятся. Неприобретённые карточки без ZIP будут удалены.</sys:String>
   <sys:String x:Key="RestoreBtn">Восстановить</sys:String>
   <!-- Empty state -->
   <sys:String x:Key="NoAppsFound">Ничего не найдено</sys:String>
@@ -123,8 +137,8 @@
   <sys:String x:Key="LabelOldPassword">Текущий пароль</sys:String>
   <sys:String x:Key="LabelNewPassword">Новый пароль</sys:String>
   <sys:String x:Key="ChangePassword">Сменить пароль</sys:String>
-  <sys:String x:Key="HealthCheckRefresh">Проверить</sys:String>
-  <sys:String x:Key="HealthCheckHint">Проверить доступность базы данных</sys:String>
+  <sys:String x:Key="PasswordChangeError">Не удалось сменить пароль. Попробуйте ещё раз.</sys:String>
+  <sys:String x:Key="PasswordChangeAccountChanged">Аккаунт изменился. Откройте профиль заново.</sys:String>
   <sys:String x:Key="DarkModeLabel">Тёмная тема</sys:String>
   <sys:String x:Key="DarkModeHint">Переключить оформление</sys:String>
   <!-- Регистрация (APP-002) -->
@@ -139,6 +153,7 @@
   <sys:String x:Key="RegisterErrorPasswordShort">Пароль должен содержать не менее 8 символов</sys:String>
   <sys:String x:Key="RegisterErrorLoginTaken">Логин уже занят</sys:String>
   <sys:String x:Key="RegisterErrorPasswordMismatch">Пароли не совпадают</sys:String>
+  <sys:String x:Key="RatingRequiresInstallation">Установите приложение, чтобы оценить его.</sys:String>
   <sys:String x:Key="YourRating">Ваша оценка:</sys:String>
   <sys:String x:Key="LanguageLabel">Язык интерфейса</sys:String>
   <sys:String x:Key="LanguageHint">Русский или английский</sys:String>
@@ -149,11 +164,53 @@
   <sys:String x:Key="FieldLimit120">Не более 120 символов</sys:String>
   <sys:String x:Key="FieldEmail">Введите адрес вида name@example.com</sys:String>
   <sys:String x:Key="FieldTagLimit">Каждый тег должен содержать не более 60 символов</sys:String>
+  <sys:String x:Key="FieldTagCharacters">Допустимы буквы, цифры, пробелы и + # - .; разделитель тегов ;</sys:String>
   <sys:String x:Key="FieldAge">Выберите возрастной рейтинг из списка</sys:String>
   <sys:String x:Key="FieldHex">Введите цвет в формате #RRGGBB или #AARRGGBB</sys:String>
   <sys:String x:Key="FieldVersion">Введите версию, например 1.0 или 2.1.0-beta</sys:String>
-  <sys:String x:Key="FieldDiscount">Введите скидку от 0 до 100 %</sys:String>
-  <sys:String x:Key="FieldRating">Введите рейтинг от 0 до 5</sys:String>
-  <sys:String x:Key="FieldNumber">Введите число не меньше нуля</sys:String>
+  <sys:String x:Key="FieldDiscount">Введите скидку от 0 до 99 %</sys:String>
+  <sys:String x:Key="FieldNumber">Введите цену от 0 до 9999999999,99 без дробных копеек</sys:String>
+  <sys:String x:Key="FieldPositiveSize">Введите размер больше нуля</sys:String>
   <sys:String x:Key="FieldOldPassword">Текущий пароль неверен</sys:String>
+  <sys:String x:Key="WalletUnavailable">Недоступно</sys:String>
+  <sys:String x:Key="LibraryPurchasedSection">Купленные</sys:String>
+  <sys:String x:Key="LibraryInstalledSection">Установленные</sys:String>
+  <sys:String x:Key="LibraryUnavailableSection">Недоступные</sys:String>
+  <sys:String x:Key="LibraryEmptySection">Нет приложений</sys:String>
+  <sys:String x:Key="LibraryError">Не удалось загрузить библиотеку</sys:String>
+
+  <sys:String x:Key="OwnedOpenButton">Открыть</sys:String>
+  <sys:String x:Key="OwnedInstallButton">Установить</sys:String>
+  <sys:String x:Key="OwnedRemoveButton">Удалить</sys:String>
+  <sys:String x:Key="OwnedRemoveTitle">Удалить приложение?</sys:String>
+  <sys:String x:Key="OwnedRemoveMessage">Удалить приложение «{0}»?</sys:String>
+  <sys:String x:Key="OwnedRemovePurchaseKept">Покупка сохранится.</sys:String>
+  <sys:String x:Key="OwnedRemoveUnavailable">Удалить приложение «{0}»? Переустановка может быть недоступна до восстановления ZIP.</sys:String>
+  <sys:String x:Key="OwnedActionTitle">Приложение</sys:String>
+  <sys:String x:Key="OwnedOk">ОК</sys:String>
+  <sys:String x:Key="OwnedActionFailed">Операция не выполнена. Проверьте доступность файлов и повторите.</sys:String>
+  <sys:String x:Key="OwnedInstallUnavailable">Установка временно недоступна. Покупка сохранена.</sys:String>
+  <sys:String x:Key="OwnedActionChanged">Состояние изменилось или операция недоступна. Проверьте карточку и подтвердите действие заново.</sys:String>
+  <sys:String x:Key="OwnedRemoveInUse">Приложение занято. Закройте его и повторите удаление.</sys:String>
+  <sys:String x:Key="PurchaseResultTitle">Покупка</sys:String>
+  <sys:String x:Key="RatingActionTitle">Оценка</sys:String>
+  <sys:String x:Key="OpenActionTitle">Запуск</sys:String>
+  <sys:String x:Key="InstallActionTitle">Установка</sys:String>
+  <sys:String x:Key="RemoveActionTitle">Удаление</sys:String>
+  <sys:String x:Key="PurchaseTitle">Покупка приложения</sys:String>
+  <sys:String x:Key="MaximumPriceLabel">Макс.:</sys:String>
+  <sys:String x:Key="PurchaseFreePrice">бесплатно</sys:String>
+  <sys:String x:Key="PurchaseConfirmMessage">Купить {0} за {1}?</sys:String>
+  <sys:String x:Key="PurchaseFreeConfirmMessage">Купить {0} {1}?</sys:String>
+  <sys:String x:Key="PurchaseBuy">Купить</sys:String>
+  <sys:String x:Key="PurchaseGet">Купить</sys:String>
+  <sys:String x:Key="PurchasePriceChanged">Цена изменилась. Проверьте новую цену и подтвердите покупку заново.</sys:String>
+  <sys:String x:Key="PurchaseInsufficient">Недостаточно средств. Покупка не выполнена.</sys:String>
+  <sys:String x:Key="PurchaseUnavailable">Пакет недоступен. Покупка невозможна.</sys:String>
+  <sys:String x:Key="PurchaseUncertain">Не удалось подтвердить результат. Проверьте библиотеку и баланс перед повторным действием.</sys:String>
+  <sys:String x:Key="StoreStorageUnavailable">Хранилище установок недоступно. Покупки сохранены.</sys:String>
+  <sys:String x:Key="StoreRetry">Повторить</sys:String>
+  <sys:String x:Key="OwnedMissingExecutable">Недоступно: выбранный EXE не найден. Покупка сохранена.</sys:String>
+  <sys:String x:Key="OwnedStartFailed">Выбранный EXE найден, но запустить приложение не удалось.</sys:String>
+  <sys:String x:Key="UnavailableButton">Недоступно</sys:String>
 </ResourceDictionary>

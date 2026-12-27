@@ -1,11 +1,8 @@
 using System;
 using System.Windows;
 using System.Windows.Input;
-using System.Windows.Media.Imaging;
 using Microsoft.Extensions.DependencyInjection;
 using Project.Configuration;
-using AppStore.Core.Data;
-using Project.Services;
 using Project.ViewModels;
 using Project.Views;
 
@@ -68,12 +65,11 @@ namespace Project
 
         private void OpenCatalog()
         {
-            var repo = _serviceProvider.GetRequiredService<IRepository>();
-            var auth = _serviceProvider.GetRequiredService<IAuthService>();
             var vm = _serviceProvider.GetRequiredService<MainViewModel>();
             var window = _serviceProvider.GetRequiredService<Views.MainWindow>();
 
             window.DataContext = vm;
+            MainWindow = window;
             var isLogout = false;
 
             // Закрываем каталог — завершаем процесс

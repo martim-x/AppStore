@@ -4,85 +4,58 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   Loaded="OnLoaded"
 >
-  <Border
-    CornerRadius="16"
-    Height="180"
-    ClipToBounds="True"
-    Cursor="Hand"
-    MouseLeftButtonUp="OnBannerClick"
-  >
+  <Border CornerRadius="16" MinHeight="244" Padding="24,16" ClipToBounds="True">
     <Border.Background>
       <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
         <GradientStop x:Name="GradStop0" Offset="0" />
         <GradientStop x:Name="GradStop1" Offset="1" />
       </LinearGradientBrush>
     </Border.Background>
-    <Grid Margin="24,0">
+    <Grid>
       <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="*" />
         <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="*" />
       </Grid.ColumnDefinitions>
-      <!-- Левая часть: тексты и кнопка -->
-      <StackPanel Grid.Column="0" VerticalAlignment="Center">
-        <!-- DP BannerTitle -->
-        <TextBlock
-          Text="{DynamicResource FeaturedToday}"
-          FontSize="11"
-          FontWeight="SemiBold"
-          Foreground="{DynamicResource FeaturedBannerTextBrush}"
-          Opacity="0.7"
-          Margin="0,0,0,6"
-        />
-        <!-- Основной заголовок из VM как было -->
-        <TextBlock
-          Text="{Binding FeaturedApps[0].FullName, FallbackValue='Featured App'}"
-          FontSize="22"
-          FontWeight="Bold"
-          Foreground="{DynamicResource FeaturedBannerTextBrush}"
-          TextWrapping="Wrap"
-          MaxWidth="360"
-          Margin="0,0,0,6"
-        />
-        <TextBlock
-          Text="{Binding FeaturedApps[0].Developer}"
-          FontSize="13"
-          Foreground="{DynamicResource FeaturedBannerTextBrush}"
-          Opacity="0.7"
-          Margin="0,0,0,14"
-        />
-        <Button
-          Style="{DynamicResource GetButtonStyle}"
-          HorizontalAlignment="Left"
-          Command="{Binding OpenDetailCommand}"
-          CommandParameter="{Binding FeaturedApps[0]}"
-        >
-          <TextBlock Text="{DynamicResource BtnGet}" FontSize="13" />
+
+      <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0" MaxWidth="400">
+        <TextBlock Text="{DynamicResource FeaturedToday}" FontSize="40" FontWeight="Bold"
+                   Foreground="{DynamicResource FeaturedBannerTextBrush}" TextTrimming="CharacterEllipsis" Margin="0,0,0,8" />
+        <TextBlock Text="{Binding FeaturedApps[0].FullName}" Style="{DynamicResource LargeHeadingStyle}"
+                   Foreground="{DynamicResource FeaturedBannerTextBrush}" TextTrimming="CharacterEllipsis" Margin="0,0,0,4" ToolTip="{Binding FeaturedApps[0].FullName}" />
+        <TextBlock Text="{Binding FeaturedApps[0].Developer}" Foreground="{DynamicResource FeaturedBannerTextBrush}"
+                   FontSize="14" TextTrimming="CharacterEllipsis" Margin="0,0,0,16" />
+        <Button Style="{DynamicResource PrimaryButtonStyle}" Padding="12,6" MinWidth="104"
+                HorizontalAlignment="Left" Command="{Binding DownloadCommand}"
+                CommandParameter="{Binding FeaturedApps[0]}"
+                Visibility="{Binding FeaturedApps[0].IsOwned, Converter={StaticResource InverseBoolToVis}}">
+          <TextBlock>
+            <TextBlock.Text>
+              <MultiBinding Converter="{StaticResource ButtonLabelConv}">
+                <Binding Path="FeaturedApps[0].FinalPrice" />
+                <Binding Path="FeaturedApps[0].CanPurchase" />
+                <Binding Path="CurrentLanguage" />
+              </MultiBinding>
+            </TextBlock.Text>
+          </TextBlock>
         </Button>
+        <Button Content="{DynamicResource FeaturedDetails}" Style="{DynamicResource PrimaryButtonStyle}"
+                Padding="12,6" MinWidth="104" HorizontalAlignment="Left" Command="{Binding OpenDetailCommand}"
+                CommandParameter="{Binding FeaturedApps[0]}"
+                Visibility="{Binding FeaturedApps[0].IsOwned, Converter={StaticResource BoolToVis}}" />
       </StackPanel>
-      <!-- Правая часть: карточка приложения -->
-      <Border
-        Grid.Column="1"
-        Width="100"
-        Height="100"
-        CornerRadius="8"
-        Margin="0,0,8,0"
-        Background="{Binding FeaturedApps[0].Color, Converter={StaticResource ColorBrush}}"
-      >
-        <Border.Effect>
-          <DropShadowEffect ShadowDepth="0" BlurRadius="20" Opacity="0.4" Color="#000000" />
-        </Border.Effect>
-        <TextBlock
-          Text="{Binding FeaturedApps[0].ShortName}"
-          FontSize="18"
-          FontWeight="Bold"
-          Foreground="White"
-          HorizontalAlignment="Center"
-          VerticalAlignment="Center"
-          MaxWidth="88"
-          TextTrimming="CharacterEllipsis"
-          TextAlignment="Center"
-        />
-      </Border>
+
+      <Viewbox Grid.Column="1" Stretch="Uniform" MaxWidth="220" MaxHeight="160" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <Border Width="176" Height="128" CornerRadius="12" HorizontalAlignment="Center"
+                Background="{Binding FeaturedApps[0].Color, Converter={StaticResource ColorBrush}}"
+                Cursor="Hand" MouseLeftButtonUp="OnBannerClick">
+          <Border.Effect>
+            <DropShadowEffect ShadowDepth="2" BlurRadius="16" Opacity="0.22" Color="#000000" />
+          </Border.Effect>
+          <TextBlock Text="{Binding FeaturedApps[0].ShortName}" FontSize="24" FontWeight="Bold"
+                     Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"
+                     MaxWidth="154" TextWrapping="Wrap" TextAlignment="Center" />
+        </Border>
+      </Viewbox>
     </Grid>
   </Border>
 </UserControl>

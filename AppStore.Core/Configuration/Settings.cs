@@ -13,7 +13,10 @@ namespace AppStore.Core.Configuration
         private static readonly Lazy<Settings> _instance = new(() => new Settings());
         public static Settings Instance => _instance.Value;
 
-        private Settings() { Load(); }
+        private Settings()
+        {
+            Load();
+        }
 
         // ── Database ─────────────────────────────────────────────────────────
         public string DbHost { get; private set; } = "localhost";
@@ -47,7 +50,8 @@ namespace AppStore.Core.Configuration
         // ── Docker / Compose (для справки, не используется в runtime) ────────
         public string DockerImage { get; private set; } = "postgres";
         public string DockerTag { get; private set; } = "16-alpine";
-        public string DockerVolume { get; private set; } = "appstore_pgdata:/var/lib/postgresql/data";
+        public string DockerVolume { get; private set; } =
+            "appstore_pgdata:/var/lib/postgresql/data";
 
         // ── Loading ──────────────────────────────────────────────────────────
         private void Load()
@@ -71,7 +75,8 @@ namespace AppStore.Core.Configuration
         private void LoadFromAppSettings()
         {
             var path = FindAppSettingsFile();
-            if (path == null) return;
+            if (path == null)
+                return;
 
             try
             {
@@ -137,7 +142,8 @@ namespace AppStore.Core.Configuration
             };
 
             foreach (var c in candidates)
-                if (File.Exists(c)) return c;
+                if (File.Exists(c))
+                    return c;
 
             return null;
         }
@@ -174,7 +180,8 @@ namespace AppStore.Core.Configuration
             };
 
             foreach (var c in candidates)
-                if (File.Exists(c)) return c;
+                if (File.Exists(c))
+                    return c;
 
             return null;
         }
@@ -186,32 +193,62 @@ namespace AppStore.Core.Configuration
             SetProperty("DB_PORT_FROM", System.Environment.GetEnvironmentVariable("DB_PORT_FROM"));
             SetProperty("DB_NAME", System.Environment.GetEnvironmentVariable("DB_NAME"));
             SetProperty("DB_ADMIN", System.Environment.GetEnvironmentVariable("DB_ADMIN"));
-            SetProperty("DB_ADMIN_PASS", System.Environment.GetEnvironmentVariable("DB_ADMIN_PASS"));
+            SetProperty(
+                "DB_ADMIN_PASS",
+                System.Environment.GetEnvironmentVariable("DB_ADMIN_PASS")
+            );
             SetProperty("APP_ENV", System.Environment.GetEnvironmentVariable("APP_ENV"));
-            SetProperty("DEFAULT_LANGUAGE", System.Environment.GetEnvironmentVariable("DEFAULT_LANGUAGE"));
-            SetProperty("DEFAULT_THEME", System.Environment.GetEnvironmentVariable("DEFAULT_THEME"));
+            SetProperty(
+                "DEFAULT_LANGUAGE",
+                System.Environment.GetEnvironmentVariable("DEFAULT_LANGUAGE")
+            );
+            SetProperty(
+                "DEFAULT_THEME",
+                System.Environment.GetEnvironmentVariable("DEFAULT_THEME")
+            );
         }
 
         private void SetProperty(string key, string? value)
         {
-            if (string.IsNullOrWhiteSpace(value)) return;
+            if (string.IsNullOrWhiteSpace(value))
+                return;
 
             switch (key)
             {
-                case "DB_HOST": DbHost = value; break;
+                case "DB_HOST":
+                    DbHost = value;
+                    break;
                 case "DB_PORT_FROM":
                     if (int.TryParse(value, out var p) && p > 0)
                         DbPort = p;
                     break;
-                case "DB_NAME": DbName = value; break;
-                case "DB_ADMIN": DbUser = value; break;
-                case "DB_ADMIN_PASS": DbPassword = value; break;
-                case "APP_ENV": Environment = value; break;
-                case "DEFAULT_LANGUAGE": DefaultLanguage = value; break;
-                case "DEFAULT_THEME": DefaultTheme = value; break;
-                case "DOCKER_IMAGE": DockerImage = value; break;
-                case "DOCKER_TAG": DockerTag = value; break;
-                case "DOCKER_VOLUME": DockerVolume = value; break;
+                case "DB_NAME":
+                    DbName = value;
+                    break;
+                case "DB_ADMIN":
+                    DbUser = value;
+                    break;
+                case "DB_ADMIN_PASS":
+                    DbPassword = value;
+                    break;
+                case "APP_ENV":
+                    Environment = value;
+                    break;
+                case "DEFAULT_LANGUAGE":
+                    DefaultLanguage = value;
+                    break;
+                case "DEFAULT_THEME":
+                    DefaultTheme = value;
+                    break;
+                case "DOCKER_IMAGE":
+                    DockerImage = value;
+                    break;
+                case "DOCKER_TAG":
+                    DockerTag = value;
+                    break;
+                case "DOCKER_VOLUME":
+                    DockerVolume = value;
+                    break;
                 case "DEFAULT_PAGE_SIZE":
                     if (int.TryParse(value, out var ps) && ps > 0)
                         DefaultPageSize = ps;
@@ -226,11 +263,16 @@ namespace AppStore.Core.Configuration
         // ── Validation ───────────────────────────────────────────────────────
         public void Validate()
         {
-            if (string.IsNullOrWhiteSpace(DbHost)) throw new InvalidOperationException("DB_HOST not configured");
-            if (DbPort <= 0 || DbPort > 65535) throw new InvalidOperationException("Invalid DB_PORT");
-            if (string.IsNullOrWhiteSpace(DbName)) throw new InvalidOperationException("DB_NAME not configured");
-            if (string.IsNullOrWhiteSpace(DbUser)) throw new InvalidOperationException("DB_USER not configured");
-            if (string.IsNullOrWhiteSpace(DbPassword)) throw new InvalidOperationException("DB_PASSWORD not configured");
+            if (string.IsNullOrWhiteSpace(DbHost))
+                throw new InvalidOperationException("DB_HOST not configured");
+            if (DbPort <= 0 || DbPort > 65535)
+                throw new InvalidOperationException("Invalid DB_PORT");
+            if (string.IsNullOrWhiteSpace(DbName))
+                throw new InvalidOperationException("DB_NAME not configured");
+            if (string.IsNullOrWhiteSpace(DbUser))
+                throw new InvalidOperationException("DB_USER not configured");
+            if (string.IsNullOrWhiteSpace(DbPassword))
+                throw new InvalidOperationException("DB_PASSWORD not configured");
         }
 
         // ── Debug / Display ──────────────────────────────────────────────────

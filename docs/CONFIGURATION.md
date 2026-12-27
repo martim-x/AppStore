@@ -1,170 +1,55 @@
-# Configuration Guide — AppStore
+# Настройка AppStore
 
-## Overview
-All runtime configuration centralized in `Configuration/Settings.cs` (singleton).  
-Priority: **Environment Variables** > **`.env` file** > **Hardcoded Defaults**.
+## Подключение клиента
 
----
+В [Settings.cs](../AppStore.Core/Configuration/Settings.cs) значения загружаются в таком порядке: встроенные настройки, `appsettings.json`, `.env`, переменные процесса. Непустое значение следующего слоя заменяет предыдущее для поддерживаемых ключей. Изменения требуют перезапуска клиента.
 
-## Settings.cs API
+Для каждого файла используется первое совпадение: каталог сборки, текущий рабочий каталог, затем каталог на три уровня выше сборки. Если изменение файла в корне не сработало, проверьте, какую копию использует запущенная сборка. Не публикуйте локальные параметры доступа.
 
-```csharp
-var s = Settings.Instance;
+| Ключ | Где применяется |
+|---|---|
+| `DB_HOST`, `DB_PORT_FROM` | Адрес PostgreSQL со стороны WPF. Для локального Compose: `localhost`, `5433`. |
+| `DB_NAME` | База клиента. В Compose по умолчанию `appstore`. |
+| `DB_ADMIN`, `DB_ADMIN_PASS` | Пользователь и пароль базы. Это не учётная запись магазина. |
+| `DB_PORT_TO`, `DB_VOLUME` | Внутренний порт и том контейнера. Используются в [docker-compose.yml](../docker-compose.yml). |
+| `APP_ENV`, `DEFAULT_LANGUAGE`, `DEFAULT_THEME` | Свойства `Settings`. При входе интерфейс применяет язык и тему из профиля пользователя. |
+| `APPSTORE_STORAGE_ROOT` | Каталог пакетов и установок. Читается напрямую из переменной процесса в [CompositionRoot](../Configuration/CompositionRoot.cs). Одна запись в `.env` его не переключит. |
 
-// Database
-s.DbHost        // string  (default: "localhost")
-s.DbPort        // int     (default: 5433)
-s.DbName        // string  (default: "appstore")
-s.DbUser        // string  (default: "postgres")
-s.DbPassword    // string  (default: "111")
-s.ConnectionString  // computed: "Host=...;Port=...;Database=...;Username=...;Password=..."
+Compose запускает `postgres:16-alpine`. Файл `.env` для Compose и настройки уже созданной базы могут отличаться: для существующего тома используйте действующую роль. Перед первым входом проверьте `docker compose ps`. Состояние `healthy` подтверждает доступность сервера, но не права клиента на выбранную базу.
 
-// Application
-s.Environment   // "Development" | "Production" | "Staging"
-s.AppName       // "AppStore" (const)
-s.AppVersion    // "1.0.0" (const)
+## Отдельная демонстрация
 
-// Security
-s.PasswordHashAlgorithm  // "SHA256" (current), "BCrypt" (planned)
+Для проверки используйте отдельную базу и отдельный каталог. Подготовьте пустую БД `appstore_demo_local` на своём сервере и настройте учётные данные локально. В новом окне PowerShell из корня проекта:
 
-// UI/UX
-s.DefaultLanguage  // "ru" | "en"
-s.DefaultTheme     // "Light" | "Dark"
-s.DefaultPageSize  // 6
-s.MaxPriceFilter   // 1000
-
-// Docker (reference only)
-s.DockerImage   // "postgres"
-s.DockerTag     // "16-alpine"
-s.DockerVolume  // "appstore_pgdata:/var/lib/postgresql/data"
-
-// Validation
-s.Validate()  // throws InvalidOperationException if required DB config missing
+```powershell
+$env:DB_HOST = 'localhost'
+$env:DB_PORT_FROM = '5433'
+$env:DB_NAME = 'appstore_demo_local'
+$env:APPSTORE_STORAGE_ROOT = Join-Path $env:LOCALAPPDATA 'AppStore-Demo'
+dotnet run --project Project.csproj
 ```
 
----
+Без переопределения файлы попадают в `%LOCALAPPDATA%\AppStore`. Новая база при старом каталоге не изолирует программы: у начальных карточек идентификаторы повторяются. Для резервной копии нужны [база и соответствующие файлы](DATABASE.md).
 
-## Configuration Sources
+## Интеграционные тесты
 
-### 1. `.env` File (Local Development)
-```bash
-cp .env.example .env
-# Edit values
+Тесты создают и меняют записи, восстанавливают каталог и удаляют временные схемы. Не используйте основной экземпляр магазина. Не запускайте несколько наборов одновременно на одном стенде.
+
+- **EF Core:** `appstore_test`. Фикстура проверяет имя до подключения. Нужны права на создание схем и, если тестовой базы ещё нет, на создание базы.
+- **ADO.NET:** `appstore_test_ado`. Для прямых проверок ADO фикстура формирует отдельный `.env` в выходном каталоге тестов с тем же адресом, портом и тестовой ролью, что и EF Core. Пароль тестовой роли обязателен в переменной окружения `DB_ADMIN_PASS`; в тестовом коде он не хранится. Используйте изолированный сервер, совместимый с [фикстурой](../tests/integration/AppStore.IntegrationTests/DatabaseIntegrationTests.cs).
+
+В отдельном окне PowerShell задайте параметры тестовой роли и выполните:
+
+```powershell
+$env:DB_HOST = 'localhost'
+$env:DB_PORT_FROM = '5433'
+$env:DB_NAME = 'appstore_test'
+$env:DB_ADMIN = 'postgres' # тестовая роль
+$env:DB_ADMIN_PASS = [System.Net.NetworkCredential]::new('', (Read-Host 'Пароль тестовой роли' -AsSecureString)).Password
+dotnet build Project.sln
+dotnet test Project.sln --no-build
 ```
 
-**Format**: `KEY=VALUE` (no spaces around `=`), comments with `#`
-```env
-DB_HOST=localhost
-DB_PORT_FROM=5433
-DB_NAME=appstore
-DB_ADMIN=postgres
-DB_ADMIN_PASS=changeme_secure_password
-APP_ENV=Development
-DEFAULT_LANGUAGE=ru
-DEFAULT_THEME=Light
-```
+Чтобы прогнать только БД, замените последнюю команду на `dotnet test tests/integration/AppStore.IntegrationTests/AppStore.IntegrationTests.csproj --no-build`. После проверки закройте тестовое окно PowerShell, чтобы не запустить из него клиент с `DB_NAME=appstore_test`.
 
-**Location searched** (in order):
-1. `AppContext.BaseDirectory/.env` (next to exe)
-2. `Directory.GetCurrentDirectory()/.env` (working dir)
-3. `../../../.env` (project root from `bin/Debug/net8.0-windows`)
-
-### 2. Environment Variables (CI/CD, Production)
-```bash
-export DB_HOST=prod-db.internal
-export DB_ADMIN_PASS=${SECRET_DB_PASSWORD}
-export APP_ENV=Production
-```
-These **override** `.env` values.
-
-### 3. Hardcoded Defaults (Fallback Only)
-Defined in `Settings.cs` constructor. **Never use in production**.
-
----
-
-## Integration Points (Where to Use `Settings.Instance`)
-
-| File | Before | After |
-|------|--------|-------|
-| `Data/PostgreSQLRepEF.cs` | `LoadConnectionString()` parses `.env` manually | `Settings.Instance.ConnectionString` |
-| `Data/PostgreSQLRepADO.cs` | Hardcoded connection string | `Settings.Instance.ConnectionString` |
-| `Services/AuthService.cs` | `SHA256` hardcoded | `Settings.Instance.PasswordHashAlgorithm` (future) |
-| `Services/ThemeService.cs` | Default theme in constructor | `Settings.Instance.DefaultTheme` |
-| `Services/LocalizationService.cs` | Default lang in constructor | `Settings.Instance.DefaultLanguage` |
-| `ViewModels/MainViewModel.cs` | `MaxPrice = 1000`, `_visibleCount = 6` | `Settings.Instance.MaxPriceFilter`, `Settings.Instance.DefaultPageSize` |
-| `ApplicationApp.xaml.cs` | Manual ThemeService creation | `Settings.Instance.DefaultTheme` |
-
----
-
-## Docker Compose Integration
-
-`docker-compose.yml` uses `${VAR:-default}` syntax — reads from shell environment.
-```yaml
-environment:
-  POSTGRES_DB: ${DB_NAME:-appstore}
-  POSTGRES_USER: ${DB_ADMIN:-postgres}
-  POSTGRES_PASSWORD: ${DB_ADMIN_PASS:-changeme}
-ports:
-  - "${DB_PORT_FROM:-5433}:${DB_PORT_TO:-5432}"
-```
-
-**Workflow**:
-```bash
-# Local
-cp .env.example .env
-# Edit .env
-docker compose up -d  # reads .env automatically (if in same dir)
-
-# Or export manually
-export DB_ADMIN_PASS=secure123
-docker compose up -d
-```
-
----
-
-## Adding New Settings
-
-1. Add property to `Settings.cs` with default
-2. Add case in `SetProperty(key, value)` switch
-3. Document in this file
-4. Update `.env.example`
-5. Replace all hardcoded usages
-
----
-
-## Security Notes
-
-- **Never commit `.env`** (in `.gitignore`)
-- **Never log `ConnectionString`** (contains password)
-- **Rotate passwords** regularly in production
-- **Use Docker secrets / GitLab CI variables** for `DB_ADMIN_PASS` in prod
-- **Migration to BCrypt** planned (NFR-09) — will add `BCryptWorkFactor` setting
-
----
-
-## Validation Checklist (Startup)
-
-Run `Settings.Instance.Validate()` early in `ApplicationApp.Main()`:
-- [ ] `DbHost` non-empty
-- [ ] `DbPort` 1–65535
-- [ ] `DbName` non-empty
-- [ ] `DbUser` non-empty
-- [ ] `DbPassword` non-empty (warn if default "111" or "changeme")
-
----
-
-## Example: Production `.env` (Template)
-
-```env
-# Database (managed by infra)
-DB_HOST=postgres.prod.internal
-DB_PORT_FROM=5432
-DB_NAME=appstore_prod
-DB_ADMIN=appstore_app
-DB_ADMIN_PASS=__FROM_GITLAB_CI_VARIABLE__
-
-# App
-APP_ENV=Production
-DEFAULT_LANGUAGE=ru
-DEFAULT_THEME=Light
-```
+[Запуск](../README.md) · [Приёмка](project/PLAN.md)

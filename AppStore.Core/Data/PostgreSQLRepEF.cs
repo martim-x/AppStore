@@ -1,9 +1,13 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Linq;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using AppStore.Core.Configuration;
+using Project.Services;
+using Project.Services.Packages;
 
 namespace AppStore.Core.Data
 {
@@ -12,6 +16,8 @@ namespace AppStore.Core.Data
         public DbSet<App> Apps { get; set; } = null!;
         public DbSet<User> Users { get; set; } = null!;
         public DbSet<UsersApps> UserAppLinks { get; set; } = null!;
+        public DbSet<Purchase> Purchases { get; set; } = null!;
+        public DbSet<AppPackage> AppPackages { get; set; } = null!;
         public DbSet<AppRating> AppRatings { get; set; } = null!;
         public DbSet<UserProfile> UserProfiles { get; set; } = null!;
 
@@ -25,6 +31,8 @@ namespace AppStore.Core.Data
 
         public PostgreDbContext(DbContextOptions<PostgreDbContext> options)
             : base(options) { }
+
+        internal PostgreDbContext(DbContextOptions options) : base(options) { }
 
         public PostgreDbContext() { }
 
@@ -45,7 +53,11 @@ namespace AppStore.Core.Data
         {
             modelBuilder.Entity<App>(e =>
             {
-                e.ToTable("apps");
+                e.ToTable("apps", table =>
+                {
+                    table.HasCheckConstraint("ck_apps_price", "price >= 0 AND price <> 'NaN'::numeric");
+                    table.HasCheckConstraint("ck_apps_discount_percent", "discount_percent BETWEEN 0 AND 99");
+                });
 
                 e.HasKey(a => a.Id);
 
@@ -56,14 +68,14 @@ namespace AppStore.Core.Data
                 e.Property(a => a.DescriptionEn).HasColumnName("description_en");
                 e.Property(a => a.Rating).HasColumnName("rating");
                 e.Property(a => a.RatingCount).HasColumnName("rating_count");
-                e.Property(a => a.Price).HasColumnName("price");
+                e.Property(a => a.Price).HasColumnName("price").HasColumnType("numeric(12,2)");
                 e.Property(a => a.Version).HasColumnName("version");
                 e.Property(a => a.SizeMB).HasColumnName("size_mb");
                 e.Property(a => a.Color).HasColumnName("color");
                 e.Property(a => a.IsFeatured).HasColumnName("is_featured");
                 e.Property(a => a.IsInStock).HasColumnName("is_in_stock");
                 e.Property(a => a.DownloadCount).HasColumnName("download_count");
-                e.Property(a => a.DiscountPercent).HasColumnName("discount_percent");
+                e.Property(a => a.DiscountPercent).HasColumnName("discount_percent").HasColumnType("numeric");
                 e.Property(a => a.ReleaseDate)
                     .HasColumnName("release_date")
                     .HasColumnType("timestamp without time zone");
@@ -97,13 +109,13 @@ namespace AppStore.Core.Data
                 e.HasIndex(a => a.DeveloperId).HasDatabaseName("ix_apps_developer");
 
                 e.Ignore(a => a.FinalPrice);
-                e.Ignore(a => a.ButtonLabel);
                 e.Ignore(a => a.IsDownloaded);
             });
 
             modelBuilder.Entity<User>(e =>
             {
-                e.ToTable("users");
+                e.ToTable("users", t =>
+                    t.HasCheckConstraint("ck_users_balance", "balance >= 0 AND balance <> 'NaN'::numeric"));
 
                 e.HasKey(u => u.Id);
 
@@ -111,6 +123,7 @@ namespace AppStore.Core.Data
                 e.Property(u => u.Login).HasColumnName("login");
                 e.Property(u => u.PasswordHash).HasColumnName("password_hash");
                 e.Property(u => u.Role).HasColumnName("role");
+                e.Property(u => u.Balance).HasColumnName("balance").HasColumnType("numeric(12,2)");
                 e.Property(u => u.ProfileId).HasColumnName("profile_id");
 
                 // персональные данные и настройки живут в user_profiles
@@ -152,6 +165,38 @@ namespace AppStore.Core.Data
                     .WithMany()
                     .HasForeignKey(x => x.AppId)
                     .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<Purchase>(e =>
+            {
+                e.ToTable("purchases", t =>
+                    t.HasCheckConstraint("ck_purchases_price_paid", "price_paid >= 0 AND price_paid <> 'NaN'::numeric"));
+
+                e.HasKey(p => new { p.UserId, p.AppId });
+                e.Property(p => p.UserId).HasColumnName("user_id");
+                e.Property(p => p.AppId).HasColumnName("app_id");
+                e.Property(p => p.PricePaid).HasColumnName("price_paid").HasColumnType("numeric(12,2)");
+                e.Property(p => p.PurchasedAt).HasColumnName("purchased_at")
+                    .HasColumnType("timestamp with time zone").HasDefaultValueSql("now()");
+                e.HasIndex(p => p.AppId).HasDatabaseName("ix_purchases_app_id");
+
+                e.HasOne<User>().WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Restrict);
+                e.HasOne<App>().WithMany().HasForeignKey(p => p.AppId).OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<AppPackage>(e =>
+            {
+                e.ToTable("app_packages", t =>
+                    t.HasCheckConstraint("ck_app_packages_sizes", "zip_size_bytes > 0 AND unpacked_size_bytes > 0"));
+
+                e.HasKey(p => p.AppId);
+                e.Property(p => p.AppId).HasColumnName("app_id").ValueGeneratedNever();
+                e.Property(p => p.ZipSizeBytes).HasColumnName("zip_size_bytes");
+                e.Property(p => p.UnpackedSizeBytes).HasColumnName("unpacked_size_bytes");
+                e.Property(p => p.PayloadSha256).HasColumnName("payload_sha256").HasMaxLength(64).IsRequired();
+                e.Property(p => p.EntryExePath).HasColumnName("entry_exe_path").IsRequired();
+
+                e.HasOne<App>().WithOne().HasForeignKey<AppPackage>(p => p.AppId).OnDelete(DeleteBehavior.Restrict);
             });
 
             modelBuilder.Entity<AppRating>(e =>
@@ -279,26 +324,23 @@ namespace AppStore.Core.Data
         }
     }
 
-    public class PostgreSQLRepEF : BaseRepository
+    public class PostgreSQLRepEF : BaseRepository, IStoreLibraryData
     {
         private readonly PostgreDbContext _db;
-        private Guid _userId;
+        private readonly DbContextOptions _purchaseOptions;
+        private readonly StoreSessions _storeSessions;
+        private Guid _userId => _storeSessions.Current.UserId;
+        StoreSessions IStoreLibraryData.Sessions => _storeSessions;
 
-        public PostgreSQLRepEF(Guid currentUserId = default)
+        public PostgreSQLRepEF(Guid currentUserId = default, string? seedArchivePath = null, string? seedStorageRoot = null)
+            : this(new PostgreDbContext(), currentUserId, seedArchivePath, seedStorageRoot) { }
+
+        /// <summary>Использовать настроенный контекст. Его временем жизни управляет вызывающий код.</summary>
+        public PostgreSQLRepEF(PostgreDbContext db, Guid currentUserId, string? seedArchivePath = null, string? seedStorageRoot = null)
         {
-            _userId = currentUserId;
-
-            var options = new DbContextOptionsBuilder<PostgreDbContext>()
-                .UseNpgsql(Settings.Instance.ConnectionString, npgsql =>
-                {
-                    npgsql.EnableRetryOnFailure(
-                        maxRetryCount: 3,
-                        maxRetryDelay: TimeSpan.FromSeconds(5),
-                        errorCodesToAdd: null);
-                })
-                .Options;
-
-            _db = new PostgreDbContext(options);
+            _storeSessions = new StoreSessions(currentUserId);
+            _db = db;
+            _purchaseOptions = (DbContextOptions)db.GetService<IDbContextOptions>();
 
             // Схема управляется миграциями EF Core. Migrate() применяет миграции
             // и ведёт журнал __EFMigrationsHistory.
@@ -310,17 +352,400 @@ namespace AppStore.Core.Data
             BaselineMigrationsIfNeeded();
             _db.Database.Migrate();
 
-            // Seed data only if tables are empty
-            if (!_db.Apps.Any())
+            // The bundled archive belongs only to a newly seeded catalog.
+            var freshCatalog = !_db.Apps.Any();
+            var freshUsers = !_db.Users.Any();
+            if (freshCatalog)
                 SeedAppsToDb();
 
-            if (!_db.Users.Any())
+            if (freshUsers)
                 SeedUsersToDb();
+
+            if (freshCatalog && freshUsers && seedArchivePath is not null &&
+                seedStorageRoot is not null && File.Exists(seedArchivePath))
+                Task.Run(() => SeedCatalogPackagesAsync(seedArchivePath, seedStorageRoot, currentUserId))
+                    .GetAwaiter().GetResult();
         }
 
-        public void SetCurrentUser(Guid? userId)
+        private async Task SeedCatalogPackagesAsync(string archivePath, string storageRoot, Guid previousUserId)
         {
-            _userId = userId ?? Guid.Empty;
+            // Bootstrap publication is limited to this newly created demo catalog.
+            // Reuse publication validation and transactional file promotion.
+            var adminId = _db.Users.Single(u => u.Role == UserRole.Admin).Id;
+            SetCurrentUser(adminId);
+            try
+            {
+                var publication = new PackagePublicationService(this, storageRoot);
+                foreach (var app in GetAllApps())
+                    await publication.PublishAsync(app, true, archivePath, "Sublime Text/sublime_text.exe")
+                        .ConfigureAwait(false);
+            }
+            finally
+            {
+                SetCurrentUser(previousUserId);
+                _db.ChangeTracker.Clear();
+            }
+        }
+
+        public override void SetCurrentUser(Guid? userId)
+        {
+            _storeSessions.SetCurrentUser(userId);
+        }
+
+        async Task<decimal?> IStoreLibraryData.ReadBalanceAsync(Guid userId, CancellationToken ct)
+        {
+            await using var db = new PostgreDbContext(_purchaseOptions);
+            return await db.Users.Where(u => u.Id == userId).Select(u => (decimal?)u.Balance)
+                .SingleOrDefaultAsync(ct).ConfigureAwait(false);
+        }
+
+        async Task<List<StoreRow>> IStoreLibraryData.ReadStoreAsync(Guid userId, Guid? appId, CancellationToken ct)
+        {
+            await using var db = new PostgreDbContext(_purchaseOptions);
+            // One statement for the offer, entitlement, package and display names. Fetch tags in one more
+            // rather than duplicating the full card once per tag or querying each app separately.
+            var rows = await QueryStore(db, userId, appId).ToListAsync(ct).ConfigureAwait(false);
+            if (rows.Count == 0)
+                return rows;
+
+            var ids = rows.Select(row => row.App.Id).ToArray();
+            var tags = await (from link in db.AppTags
+                              join tag in db.Tags on link.TagId equals tag.Id
+                              where ids.Contains(link.AppId)
+                              orderby tag.Name
+                              select new { link.AppId, tag.Name }).ToListAsync(ct).ConfigureAwait(false);
+            var byApp = tags.ToLookup(t => t.AppId, t => t.Name);
+            foreach (var row in rows)
+                row.App.Tags = byApp[row.App.Id].ToList();
+            return rows;
+        }
+
+        internal static IQueryable<StoreRow> QueryStore(PostgreDbContext db, Guid userId, Guid? appId)
+        {
+            var purchases = db.Purchases.Where(p => userId != Guid.Empty && p.UserId == userId);
+            var ratings = db.AppRatings.Where(r => userId != Guid.Empty && r.UserId == userId);
+            var apps = appId is Guid id
+                ? db.Apps.Where(a => a.Id == id)
+                : db.Apps.AsQueryable();
+            return (from app in apps
+                    join viewer in db.Users on userId equals viewer.Id into viewers
+                    from viewer in viewers.DefaultIfEmpty()
+                    let canManageCatalog = userId != Guid.Empty && viewer != null && viewer.Role == UserRole.Admin
+                    where appId != null || app.IsInStock || purchases.Any(p => p.AppId == app.Id) || canManageCatalog
+                    join package in db.AppPackages on app.Id equals package.AppId into packages
+                    from package in packages.DefaultIfEmpty()
+                    join category in db.Categories on app.CategoryId equals (Guid?)category.Id into categories
+                    from category in categories.DefaultIfEmpty()
+                    join developer in db.Developers on app.DeveloperId equals (Guid?)developer.Id into developers
+                    from developer in developers.DefaultIfEmpty()
+                    join country in db.Countries on developer.CountryId equals (Guid?)country.Id into countries
+                    from country in countries.DefaultIfEmpty()
+                    join age in db.AgeRatings on app.AgeRatingId equals (Guid?)age.Id into ages
+                    from age in ages.DefaultIfEmpty()
+                    orderby app.FullName, app.Id
+                    select new
+                    {
+                        App = app, Package = package, Category = category.Name, Developer = developer.Name,
+                        Country = country.IsoCode, Age = age.Label,
+                        Owned = purchases.Any(p => p.AppId == app.Id),
+                        CanManageCatalog = canManageCatalog,
+                        UserRating = ratings.Where(r => r.AppId == app.Id).Select(r => (int?)r.Value).FirstOrDefault()
+                    }).AsNoTracking().Select(row => HydrateStoreRow(row.App, row.Package, row.Category,
+                        row.Developer, row.Country, row.Age, row.Owned, row.UserRating, row.CanManageCatalog));
+        }
+
+        private static StoreRow HydrateStoreRow(App app, AppPackage? package, string? category, string? developer,
+            string? country, string? age, bool owned, int? userRating, bool canManageCatalog)
+        {
+            app.Category = category ?? "";
+            app.Developer = developer ?? "";
+            app.Country = country ?? "";
+            app.AgeRating = age ?? "";
+            return new StoreRow(app, package, owned, userRating, canManageCatalog);
+        }
+
+        async Task<StoreOwnedApp?> IStoreLibraryData.ReadOwnedAsync(Guid userId, Guid appId, CancellationToken ct)
+        {
+            await using var db = new PostgreDbContext(_purchaseOptions);
+            // Inner join with purchases: neither a legacy installation row nor a local path grants anything.
+            return await (from purchase in db.Purchases
+                          where purchase.UserId == userId && purchase.AppId == appId
+                          join app in db.Apps on purchase.AppId equals app.Id
+                          join package in db.AppPackages on app.Id equals package.AppId into packages
+                          from package in packages.DefaultIfEmpty()
+                          select new StoreOwnedApp(package)).AsNoTracking()
+                .SingleOrDefaultAsync(ct).ConfigureAwait(false);
+        }
+
+        internal async Task<StoreSession> GetPublicationAdminAsync(CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var session = _storeSessions.Current;
+            await using var db = new PostgreDbContext(_purchaseOptions);
+            if (session.UserId == Guid.Empty || !await db.Users.AnyAsync(u => u.Id == session.UserId && u.Role == UserRole.Admin,
+                cancellationToken).ConfigureAwait(false))
+                throw new UnauthorizedAccessException("Only a signed-in administrator can publish a package.");
+            _storeSessions.EnsureCurrent(session);
+            return session;
+        }
+
+        internal AppPackage? GetPublishedPackage(Guid appId)
+        {
+            using var db = new PostgreDbContext(_purchaseOptions);
+            return db.AppPackages.AsNoTracking().SingleOrDefault(p => p.AppId == appId);
+        }
+
+        internal async Task PublishPackageAsync(StoreSession session, App app, bool isEditMode, AppPackage package,
+            double sizeMB, PublicationFile file, CancellationToken cancellationToken, AppPackage? expectedPackage = null)
+        {
+            var appId = package.AppId;
+            string? insertedBy = null;
+            string? previousVersion = null;
+            await using var strategyContext = new PostgreDbContext(_purchaseOptions);
+            try
+            {
+                await strategyContext.Database.CreateExecutionStrategy().ExecuteAsync(async ct =>
+                {
+                    // Track fresh entities for every attempt, keeping session changes out of this transaction.
+                    await using var db = new PostgreDbContext(_purchaseOptions);
+                    await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct)
+                        .ConfigureAwait(false);
+                    await LockPublicationAsync(db, appId, ct).ConfigureAwait(false);
+                    var existingPackage = await ReadPackageVersionAsync(db, appId, ct).ConfigureAwait(false);
+                    if (file.IsPromoted && insertedBy is not null && existingPackage == insertedBy)
+                    {
+                        file.KeepPromotedOpen();
+                        return; // A previous attempt committed but did not receive confirmation.
+                    }
+
+                    AppPackage? currentPackage = null;
+                    if (expectedPackage is null)
+                    {
+                        if (existingPackage is not null)
+                            throw new InvalidOperationException("This card already has a published package.");
+                    }
+                    else
+                    {
+                        if (!isEditMode || existingPackage is null ||
+                            (previousVersion is not null && existingPackage != previousVersion))
+                            throw new InvalidOperationException("The published package has changed. Reopen the editor.");
+                        currentPackage = await db.AppPackages.SingleAsync(p => p.AppId == appId, ct).ConfigureAwait(false);
+                        if (!SamePackage(currentPackage, expectedPackage))
+                            throw new InvalidOperationException("The published package has changed. Reopen the editor.");
+                        previousVersion = existingPackage;
+                    }
+
+                    var admins = await db.Users.FromSqlInterpolated(
+                            $"SELECT * FROM users WHERE id = {session.UserId} AND role = {(int)UserRole.Admin} FOR SHARE")
+                        .AsNoTracking().ToListAsync(ct).ConfigureAwait(false);
+                    _storeSessions.EnsureCurrent(session);
+                    if (admins.Count == 0)
+                        throw new UnauthorizedAccessException("Only a signed-in administrator can publish a package.");
+
+                    var card = (await db.Apps.FromSqlInterpolated($"SELECT * FROM apps WHERE id = {appId} FOR NO KEY UPDATE")
+                        .AsTracking().ToListAsync(ct).ConfigureAwait(false)).SingleOrDefault();
+                    if ((card is not null) != isEditMode)
+                        throw new InvalidOperationException(isEditMode ? "The catalog card does not exist." : "The catalog card already exists.");
+
+                    await WriteCardAsync(db, card, app, appId, sizeMB, ct).ConfigureAwait(false);
+                    if (currentPackage is null)
+                        db.AppPackages.Add(package);
+                    else
+                    {
+                        db.Entry(currentPackage).CurrentValues.SetValues(package);
+                        // Even identical package metadata must receive a new xmin for commit reconciliation.
+                        db.Entry(currentPackage).Property(p => p.PayloadSha256).IsModified = true;
+                    }
+                    await db.SaveChangesAsync(ct).ConfigureAwait(false);
+                    insertedBy = await ReadPackageVersionAsync(db, appId, ct).ConfigureAwait(false)
+                        ?? throw new InvalidOperationException("The package metadata was not saved.");
+
+                    // Promotion and initiation of commit share the session gate; a stale
+                    // editor cannot publish after logout, even if the same account signs back in.
+                    await _storeSessions.Run(session, ct, () =>
+                    {
+                        file.Promote(expectedPackage is not null);
+                        file.KeepPromotedOpen();
+                        // Once the ZIP is visible, do not cancel the commit acknowledgement.
+                        return tx.CommitAsync(CancellationToken.None);
+                    }).ConfigureAwait(false);
+                }, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception publicationError) when (file.IsPromoted)
+            {
+                // A failed commit call is not proof of rollback. First wait for the original
+                // transaction's lock to clear, then check the committed row on a new connection.
+                bool confirmed;
+                try
+                {
+                    confirmed = await strategyContext.Database.CreateExecutionStrategy().ExecuteAsync(async ct =>
+                    {
+                        await using var db = new PostgreDbContext(_purchaseOptions);
+                        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct)
+                            .ConfigureAwait(false);
+                        await LockPublicationAsync(db, appId, ct).ConfigureAwait(false);
+                        var version = await ReadPackageVersionAsync(db, appId, ct).ConfigureAwait(false);
+                        if (insertedBy is not null && version == insertedBy)
+                        {
+                            file.KeepPromotedOpen();
+                            return true;
+                        }
+                        if (version == previousVersion)
+                        {
+                            file.DeletePromoted(); // Restore old ZIP for replacement, or remove our new ZIP.
+                            return false;
+                        }
+                        return false; // Unknown committed row: retain both candidates for recovery.
+                    }, CancellationToken.None).ConfigureAwait(false);
+                }
+                catch (Exception recoveryError)
+                {
+                    throw new AggregateException("Could not reconcile the publication; the ZIP may still be referenced.",
+                        publicationError, recoveryError);
+                }
+                if (!confirmed)
+                    throw;
+            }
+            file.ConfirmCommitted();
+        }
+
+        private static async Task WriteCardAsync(PostgreDbContext db, App? card, App app, Guid appId,
+            double sizeMB, CancellationToken ct)
+        {
+            var values = new App { Id = appId };
+            db.Entry(values).CurrentValues.SetValues(app);
+            values.Id = appId;
+            values.SizeMB = sizeMB;
+            if (card is not null)
+            {
+                values.Rating = card.Rating;
+                values.RatingCount = card.RatingCount;
+                values.DownloadCount = card.DownloadCount;
+            }
+            ApplyDictionaries(db, values, app);
+
+            var existingTags = await db.AppTags.Where(t => t.AppId == appId).ToListAsync(ct).ConfigureAwait(false);
+            var tagIds = app.Tags.Where(t => !string.IsNullOrWhiteSpace(t)).Select(t => t.Trim()).Distinct()
+                .Select(t => EnsureTag(db, t)).ToHashSet();
+            if (card is null)
+                db.Apps.Add(values);
+            else
+                db.Entry(card).CurrentValues.SetValues(values);
+
+            db.AppTags.RemoveRange(existingTags.Where(t => !tagIds.Contains(t.TagId)));
+            foreach (var tagId in tagIds.Except(existingTags.Select(t => t.TagId)))
+                db.AppTags.Add(new AppTag { AppId = appId, TagId = tagId });
+        }
+
+        internal async Task UpdatePublishedCardAsync(App app, AppPackage expectedPackage, CancellationToken cancellationToken)
+        {
+            var session = _storeSessions.Current;
+            if (session.UserId == Guid.Empty)
+                throw new UnauthorizedAccessException("Only a signed-in administrator can edit a published card.");
+            using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, session.Ended);
+            await using var strategyContext = new PostgreDbContext(_purchaseOptions);
+            await strategyContext.Database.CreateExecutionStrategy().ExecuteAsync(async ct =>
+            {
+                await using var db = new PostgreDbContext(_purchaseOptions);
+                await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct).ConfigureAwait(false);
+                await LockPublicationAsync(db, app.Id, ct).ConfigureAwait(false);
+                var admins = await db.Users.FromSqlInterpolated(
+                        $"SELECT * FROM users WHERE id = {session.UserId} AND role = {(int)UserRole.Admin} FOR SHARE")
+                    .AsNoTracking().ToListAsync(ct).ConfigureAwait(false);
+                _storeSessions.EnsureCurrent(session);
+                if (admins.Count == 0)
+                    throw new UnauthorizedAccessException("Only a signed-in administrator can edit a published card.");
+                var package = await db.AppPackages.AsNoTracking().SingleOrDefaultAsync(p => p.AppId == app.Id, ct)
+                    .ConfigureAwait(false);
+                if (package is null || !SamePackage(package, expectedPackage))
+                    throw new InvalidOperationException("The published package has changed. Reopen the editor.");
+                var card = (await db.Apps.FromSqlInterpolated($"SELECT * FROM apps WHERE id = {app.Id} FOR NO KEY UPDATE")
+                    .AsTracking().ToListAsync(ct).ConfigureAwait(false)).SingleOrDefault()
+                    ?? throw new InvalidOperationException("The catalog card does not exist.");
+                await WriteCardAsync(db, card, app, app.Id, package.ZipSizeBytes / (1024d * 1024d), ct).ConfigureAwait(false);
+                await db.SaveChangesAsync(ct).ConfigureAwait(false);
+                await _storeSessions.Run(session, ct, () => tx.CommitAsync(CancellationToken.None)).ConfigureAwait(false);
+            }, lifetime.Token).ConfigureAwait(false);
+        }
+
+        private static bool SamePackage(AppPackage current, AppPackage expected) =>
+            current.AppId == expected.AppId &&
+            current.ZipSizeBytes == expected.ZipSizeBytes &&
+            current.UnpackedSizeBytes == expected.UnpackedSizeBytes &&
+            string.Equals(current.PayloadSha256, expected.PayloadSha256, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(current.EntryExePath, expected.EntryExePath, StringComparison.Ordinal);
+
+        // A per-card lock also works for a new card that has no row to lock yet.
+        private static Task LockPublicationAsync(PostgreDbContext db, Guid appId, CancellationToken ct) =>
+            db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({appId.ToString("D")}, 0))", ct);
+
+        // xmin identifies the inserting transaction; equal payloads alone cannot identify our operation.
+        private static Task<string?> ReadPackageVersionAsync(PostgreDbContext db, Guid appId, CancellationToken ct) =>
+            db.Database.SqlQuery<string>($"SELECT xmin::text AS \"Value\" FROM app_packages WHERE app_id = {appId}")
+                .SingleOrDefaultAsync(ct);
+
+        internal async Task<PurchaseResult> PurchaseAsync(Guid appId, decimal confirmedPrice,
+            Func<AppPackage, CancellationToken, (PurchaseStatus? Failure, IDisposable? Lease)> checkPackage,
+            CancellationToken cancellationToken, Guid? expectedUserId = null)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var session = _storeSessions.Current;
+            var userId = session.UserId;
+            if (userId == Guid.Empty || (expectedUserId.HasValue && expectedUserId.Value != userId))
+                return new(PurchaseStatus.NotAuthenticated);
+            using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, session.Ended);
+
+            // Separate from the session's long-lived context and each retry's tracked writes.
+            await using var strategyContext = new PostgreDbContext(_purchaseOptions);
+            return await strategyContext.Database.CreateExecutionStrategy().ExecuteAsync(async ct =>
+            {
+                await using var db = new PostgreDbContext(_purchaseOptions);
+                await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct)
+                    .ConfigureAwait(false);
+
+                // Wallet first: serialize all purchases for this account, even for different apps.
+                var buyer = (await db.Users.FromSqlInterpolated($"SELECT * FROM users WHERE id = {userId} FOR NO KEY UPDATE")
+                    .AsTracking().ToListAsync(ct).ConfigureAwait(false)).SingleOrDefault();
+                if (buyer is null)
+                    return new PurchaseResult(PurchaseStatus.AccountNotFound);
+
+                // Check entitlement before sale/catalog/package checks, including after an ambiguous commit retry.
+                var owned = await db.Purchases.AsNoTracking().SingleOrDefaultAsync(p => p.UserId == userId && p.AppId == appId, ct)
+                    .ConfigureAwait(false);
+                if (owned is not null)
+                    return new PurchaseResult(PurchaseStatus.AlreadyOwned, buyer.Balance, PricePaid: owned.PricePaid);
+
+                // Hold shared row locks against changes to the offer and its publication until commit.
+                var app = (await db.Apps.FromSqlInterpolated($"SELECT * FROM apps WHERE id = {appId} FOR SHARE")
+                    .AsNoTracking().ToListAsync(ct).ConfigureAwait(false)).SingleOrDefault();
+                if (app is null)
+                    return new PurchaseResult(PurchaseStatus.AppNotFound, buyer.Balance);
+                if (!app.IsInStock)
+                    return new PurchaseResult(PurchaseStatus.NotForSale, buyer.Balance);
+
+                var price = StorePricing.FinalPrice(app.Price, app.DiscountPercent);
+                if (price != confirmedPrice)
+                    return new PurchaseResult(PurchaseStatus.PriceChanged, buyer.Balance, price);
+                if (buyer.Balance < price)
+                    return new PurchaseResult(PurchaseStatus.InsufficientFunds, buyer.Balance, price);
+
+                var packages = await db.AppPackages.FromSqlInterpolated($"SELECT * FROM app_packages WHERE app_id = {appId} FOR SHARE")
+                    .AsNoTracking().ToListAsync(ct).ConfigureAwait(false);
+                if (packages.Count == 0)
+                    return new PurchaseResult(PurchaseStatus.PackageNotPublished, buyer.Balance, price);
+                var (failure, lease) = checkPackage(packages.Single(), ct);
+                using var packageLease = lease;
+                if (failure is { } packageStatus)
+                    return new PurchaseResult(packageStatus, buyer.Balance, price);
+
+                buyer.Balance -= price;
+                db.Purchases.Add(new Purchase { UserId = buyer.Id, AppId = appId, PricePaid = price });
+                await db.SaveChangesAsync(ct).ConfigureAwait(false);
+                // Honor cancellation before committing, not while waiting for commit acknowledgement.
+                ct.ThrowIfCancellationRequested();
+                await _storeSessions.Run(session, ct, () => tx.CommitAsync(CancellationToken.None)).ConfigureAwait(false);
+                return new PurchaseResult(PurchaseStatus.Purchased, buyer.Balance, price, price);
+            }, lifetime.Token).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -340,7 +765,7 @@ namespace AppStore.Core.Data
                 using (var cmd = conn.CreateCommand())
                 {
                     cmd.CommandText =
-                        "SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'apps')";
+                        "SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = 'apps')";
                     schemaExists = Convert.ToBoolean(cmd.ExecuteScalar());
                 }
 
@@ -565,8 +990,11 @@ namespace AppStore.Core.Data
             _db.Database.CreateExecutionStrategy().Execute(() =>
             {
                 using var tx = _db.Database.BeginTransaction();
-                // Установки, оценки и связи с тегами удаляются каскадно.
-                _db.Apps.ExecuteDelete();
+                // Каскад касается только удаляемых карточек. FK RESTRICT не даст
+                // потерять право или пакет, даже если они появились параллельно.
+                _db.Apps.Where(app => !_db.Purchases.Any(p => p.AppId == app.Id)
+                                      && !_db.AppPackages.Any(p => p.AppId == app.Id))
+                    .ExecuteDelete();
                 _db.ChangeTracker.Clear();
                 SeedAppsToDb();
                 tx.Commit();
@@ -575,29 +1003,38 @@ namespace AppStore.Core.Data
 
         public override List<User> GetAllUsers()
         {
-            var users = _db.Users.OrderBy(u => u.Login).ThenBy(u => u.Id).ToList();
+            var users = _db.Users.AsNoTracking().OrderBy(u => u.Login).ThenBy(u => u.Id).ToList();
             HydrateProfiles(users);
             return users;
         }
 
         public override User? GetUserByLogin(string login)
         {
-            var user = _db.Users.FirstOrDefault(u => u.Login.ToLower() == login.ToLower());
-            if (user != null)
-                HydrateProfiles(new List<User> { user });
-            return user;
+            // A tracked User may predate a purchase; project the balance directly from PostgreSQL.
+            var row = _db.Users.Where(u => u.Login.ToLower() == login.ToLower())
+                .Select(u => new { User = u, u.Balance }).FirstOrDefault();
+            if (row is null)
+                return null;
+
+            RefreshTrackedBalance(row.User, row.Balance);
+            HydrateProfiles(new List<User> { row.User });
+            return row.User;
         }
 
         public override void AddUser(User user)
         {
-            var profile = user.Profile ?? new UserProfile();
+            AddUserWithProfile(user);
+            _db.SaveChanges();
+        }
+
+        private void AddUserWithProfile(User user)
+        {
+            var profile = user.Profile ??= new UserProfile();
             profile.UserId = user.Id;
             _db.UserProfiles.Add(profile);
             user.ProfileId = profile.Id;
 
             _db.Users.Add(user);
-            _db.SaveChanges();
-            user.Profile = profile;
         }
 
         public override void UpdateUser(User user)
@@ -608,6 +1045,10 @@ namespace AppStore.Core.Data
             existing.Login = user.Login;
             existing.PasswordHash = user.PasswordHash;
             existing.Role = user.Role;
+            // Пользователь сессии может уже отслеживаться EF: не сохраняем баланс с профилем.
+            var balance = _db.Entry(existing).Property(u => u.Balance);
+            balance.CurrentValue = balance.OriginalValue;
+            balance.IsModified = false;
 
             var profile = _db.UserProfiles.FirstOrDefault(p => p.UserId == user.Id);
             if (profile == null)
@@ -625,8 +1066,19 @@ namespace AppStore.Core.Data
 
             existing.ProfileId = profile.Id;
             _db.SaveChanges();
+            var savedBalance = _db.Users.Where(u => u.Id == user.Id).Select(u => u.Balance).Single();
+            RefreshTrackedBalance(existing, savedBalance);
+            user.Balance = savedBalance;
             existing.Profile = profile;
             user.Profile = profile;
+        }
+
+        private void RefreshTrackedBalance(User user, decimal savedBalance)
+        {
+            var balance = _db.Entry(user).Property(u => u.Balance);
+            balance.CurrentValue = savedBalance;
+            balance.OriginalValue = savedBalance;
+            balance.IsModified = false;
         }
 
         /// <summary>Оценка текущего пользователя для приложения (null — не оценивал).</summary>
@@ -649,50 +1101,65 @@ namespace AppStore.Core.Data
         /// </summary>
         public override void RateApp(Guid appId, int value)
         {
-            if (_userId == Guid.Empty)
+            var aggregate = SaveRating(_userId, appId, value, requirePurchase: false);
+            // Legacy CRUD callers may already hold this tracked card. Do not write stale
+            // aggregate values on a later SaveChanges in the session's long-lived context.
+            if (_db.Apps.Local.FirstOrDefault(a => a.Id == appId) is { } tracked)
+            {
+                var rating = _db.Entry(tracked).Property(a => a.Rating);
+                rating.CurrentValue = rating.OriginalValue = aggregate.rating;
+                rating.IsModified = false;
+                var count = _db.Entry(tracked).Property(a => a.RatingCount);
+                count.CurrentValue = count.OriginalValue = aggregate.count;
+                count.IsModified = false;
+            }
+        }
+
+        void IStoreLibraryData.SaveRating(StoreSession session, Guid appId, int value)
+        {
+            _storeSessions.EnsureCurrent(session);
+            SaveRating(session.UserId, appId, value, requirePurchase: true);
+        }
+
+        private (double rating, int count) SaveRating(Guid userId, Guid appId, int value, bool requirePurchase)
+        {
+            if (userId == Guid.Empty)
                 throw new InvalidOperationException("No user is logged in.");
 
-            if (value < Project.Services.RatingAggregator.MinValue ||
-                value > Project.Services.RatingAggregator.MaxValue)
+            if (value < RatingAggregator.MinValue || value > RatingAggregator.MaxValue)
                 throw new ArgumentOutOfRangeException(nameof(value), "Оценка должна быть от 1 до 5.");
 
-            var app = _db.Apps.FirstOrDefault(a => a.Id == appId)
-                ?? throw new InvalidOperationException($"App with id {appId} not found.");
-
-            var existing = _db.AppRatings.FirstOrDefault(r => r.UserId == _userId && r.AppId == appId);
-
-            if (existing == null)
+            using var strategyContext = new PostgreDbContext(_purchaseOptions);
+            return strategyContext.Database.CreateExecutionStrategy().Execute(() =>
             {
-                _db.AppRatings.Add(new AppRating
+                using var db = new PostgreDbContext(_purchaseOptions);
+                using var tx = db.Database.BeginTransaction(IsolationLevel.ReadCommitted);
+                // Serialize votes for this card across independent sessions; aggregate reads occur
+                // only after the previous writer commits. Different cards remain independent.
+                var app = db.Apps.FromSqlInterpolated($"SELECT * FROM apps WHERE id = {appId} FOR NO KEY UPDATE")
+                    .AsTracking().ToList().SingleOrDefault()
+                    ?? throw new InvalidOperationException($"App with id {appId} not found.");
+                if (requirePurchase && !db.Purchases.Any(p => p.UserId == userId && p.AppId == appId))
+                    throw new UnauthorizedAccessException("The current account does not own this app.");
+
+                var existing = db.AppRatings.SingleOrDefault(r => r.UserId == userId && r.AppId == appId);
+                if (existing == null)
+                    db.AppRatings.Add(new AppRating { UserId = userId, AppId = appId, Value = value, RatedAt = DateTime.Now });
+                else
                 {
-                    UserId = _userId,
-                    AppId = appId,
-                    Value = value,
-                    RatedAt = DateTime.Now,
-                });
-            }
-            else
-            {
-                existing.Value = value;
-                existing.RatedAt = DateTime.Now;
-            }
+                    existing.Value = value;
+                    existing.RatedAt = DateTime.Now;
+                }
 
-            // Оценка приложения = среднее арифметическое оценок пользователей
-            // из app_ratings (решение автора 15.11.2026); seed-значения
-            // apps.rating/rating_count больше не участвуют в расчёте.
-            // Сначала сохраняем строку оценки, затем берём среднее из БД —
-            // иначе запрос не видит несохранённое значение.
-            _db.SaveChanges();
-
-            var avg = _db.AppRatings
-                .Where(r => r.AppId == appId)
-                .Select(r => (int?)r.Value)
-                .ToList();
-
-            app.Rating = avg.Count > 0 ? Math.Round(avg.Average(v => v!.Value), 1) : 0;
-            app.RatingCount = avg.Count;
-
-            _db.SaveChanges();
+                var values = db.AppRatings.Where(r => r.AppId == appId && r.UserId != userId)
+                    .Select(r => r.Value).ToList();
+                values.Add(value);
+                var aggregate = RatingAggregator.Calculate(values);
+                (app.Rating, app.RatingCount) = aggregate;
+                db.SaveChanges();
+                tx.Commit();
+                return aggregate;
+            });
         }
 
         /// <summary>Подтянуть профили (персональные данные и настройки) к пользователям.</summary>
@@ -702,7 +1169,7 @@ namespace AppStore.Core.Data
                 return;
 
             var ids = users.Select(u => u.Id).ToList();
-            var profiles = _db.UserProfiles.Where(p => ids.Contains(p.UserId)).ToDictionary(p => p.UserId);
+            var profiles = _db.UserProfiles.AsNoTracking().Where(p => ids.Contains(p.UserId)).ToDictionary(p => p.UserId);
 
             foreach (var user in users)
             {
@@ -794,7 +1261,9 @@ namespace AppStore.Core.Data
         /// Привести справочные наименования приложения к внешним ключам,
         /// создавая недостающие строки справочников.
         /// </summary>
-        private void ApplyDictionaries(App target, App? source = null)
+        private void ApplyDictionaries(App target, App? source = null) => ApplyDictionaries(_db, target, source);
+
+        private static void ApplyDictionaries(PostgreDbContext db, App target, App? source)
         {
             if (source != null)
             {
@@ -805,12 +1274,12 @@ namespace AppStore.Core.Data
             }
 
             if (!string.IsNullOrWhiteSpace(target.Category))
-                target.CategoryId = EnsureCategory(target.Category);
+                target.CategoryId = EnsureCategory(db, target.Category);
             if (!string.IsNullOrWhiteSpace(target.Developer))
-                target.DeveloperId = EnsureDeveloper(target.Developer, target.Country);
+                target.DeveloperId = EnsureDeveloper(db, target.Developer, target.Country);
 
             if (!string.IsNullOrWhiteSpace(target.AgeRating))
-                target.AgeRatingId = EnsureAgeRating(target.AgeRating);
+                target.AgeRatingId = EnsureAgeRating(db, target.AgeRating);
         }
 
         /// <summary>Переписать связи «приложение — тег» по списку наименований.</summary>
@@ -825,16 +1294,16 @@ namespace AppStore.Core.Data
 
             foreach (var name in app.Tags.Where(t => !string.IsNullOrWhiteSpace(t)).Distinct())
             {
-                _db.AppTags.Add(new AppTag { AppId = app.Id, TagId = EnsureTag(name) });
+                _db.AppTags.Add(new AppTag { AppId = app.Id, TagId = EnsureTag(_db, name) });
             }
 
             _db.SaveChanges();
         }
 
-        private Guid EnsureCountry(string isoCode)
+        private static Guid EnsureCountry(PostgreDbContext db, string isoCode)
         {
             var iso = isoCode.Trim().ToUpperInvariant();
-            var existing = _db.Countries.FirstOrDefault(c => c.IsoCode == iso);
+            var existing = db.Countries.FirstOrDefault(c => c.IsoCode == iso);
             if (existing != null)
                 return existing.Id;
 
@@ -843,79 +1312,80 @@ namespace AppStore.Core.Data
                 IsoCode = iso,
                 Name = CountryNames.TryGetValue(iso, out var name) ? name : iso,
             };
-            _db.Countries.Add(country);
-            _db.SaveChanges();
+            db.Countries.Add(country);
+            db.SaveChanges();
             return country.Id;
         }
 
-        private Guid EnsureDeveloper(string name, string? countryIso = null)
+        private static Guid EnsureDeveloper(PostgreDbContext db, string name, string? countryIso)
         {
             var trimmed = name.Trim();
             var countryId = string.IsNullOrWhiteSpace(countryIso)
                 ? (Guid?)null
-                : EnsureCountry(countryIso);
+                : EnsureCountry(db, countryIso);
 
-            var existing = _db.Developers.FirstOrDefault(d => d.Name == trimmed);
+            var existing = db.Developers.FirstOrDefault(d => d.Name == trimmed);
             if (existing != null)
             {
                 // страна разработчика хранится здесь, а не в приложении
                 if (existing.CountryId == null && countryId != null)
                 {
                     existing.CountryId = countryId;
-                    _db.SaveChanges();
+                    db.SaveChanges();
                 }
 
                 return existing.Id;
             }
 
             var developer = new Developer { Name = trimmed, CountryId = countryId };
-            _db.Developers.Add(developer);
-            _db.SaveChanges();
+            db.Developers.Add(developer);
+            db.SaveChanges();
             return developer.Id;
         }
 
-        private Guid EnsureCategory(string name)
+        private static Guid EnsureCategory(PostgreDbContext db, string name)
         {
             var trimmed = name.Trim();
-            var existing = _db.Categories.FirstOrDefault(c => c.Name == trimmed);
+            var existing = db.Categories.FirstOrDefault(c => c.Name == trimmed);
             if (existing != null)
                 return existing.Id;
 
             var category = new CatalogCategory { Name = trimmed };
-            _db.Categories.Add(category);
-            _db.SaveChanges();
+            db.Categories.Add(category);
+            db.SaveChanges();
             return category.Id;
         }
 
-        private Guid EnsureAgeRating(string label)
+        private static Guid EnsureAgeRating(PostgreDbContext db, string label)
         {
             var trimmed = label.Trim();
-            var existing = _db.AgeRatings.FirstOrDefault(a => a.Label == trimmed);
+            var existing = db.AgeRatings.FirstOrDefault(a => a.Label == trimmed);
             if (existing != null)
                 return existing.Id;
 
             var rating = new AgeRating { Label = trimmed };
-            _db.AgeRatings.Add(rating);
-            _db.SaveChanges();
+            db.AgeRatings.Add(rating);
+            db.SaveChanges();
             return rating.Id;
         }
 
-        private Guid EnsureTag(string name)
+        private static Guid EnsureTag(PostgreDbContext db, string name)
         {
             var trimmed = name.Trim();
-            var existing = _db.Tags.FirstOrDefault(t => t.Name == trimmed);
+            var existing = db.Tags.FirstOrDefault(t => t.Name == trimmed);
             if (existing != null)
                 return existing.Id;
 
             var tag = new Tag { Name = trimmed };
-            _db.Tags.Add(tag);
-            _db.SaveChanges();
+            db.Tags.Add(tag);
+            db.SaveChanges();
             return tag.Id;
         }
 
         private void SeedAppsToDb()
         {
-            var apps = SeedApps();
+            var existingIds = _db.Apps.Select(a => a.Id).ToHashSet();
+            var apps = SeedApps().Where(app => !existingIds.Contains(app.Id)).ToList();
             foreach (var app in apps)
             {
                 ApplyDictionaries(app);
@@ -931,7 +1401,7 @@ namespace AppStore.Core.Data
         private void SeedUsersToDb()
         {
             foreach (var user in SeedUsers())
-                _db.Users.Add(user);
+                AddUserWithProfile(user);
 
             _db.SaveChanges();
         }

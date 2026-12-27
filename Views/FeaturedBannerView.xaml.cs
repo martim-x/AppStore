@@ -123,7 +123,6 @@ namespace Project.Views
         public FeaturedBannerView()
         {
             InitializeComponent();
-            Loaded += OnLoaded;
         }
 
         private void OnLoaded(object sender, RoutedEventArgs e)
@@ -152,28 +151,11 @@ namespace Project.Views
 
         private void ApplyBannerTheme()
         {
-            // Текущая тема определяется по активному словарю стилей:
-            // индекс 0 MergedDictionaries — DarkAppTheme или LightAppTheme.
-            var source = Application.Current.Resources.MergedDictionaries.Count > 0
-                ? Application.Current.Resources.MergedDictionaries[0].Source?.ToString() ?? ""
-                : "";
-            bool isDark = source.Contains("DarkAppTheme", StringComparison.OrdinalIgnoreCase);
-
-            Color startBase = isDark
-                ? (Color)ColorConverter.ConvertFromString("#162447")
-                : (Color)ColorConverter.ConvertFromString("#E8F4FD");
-
-            Color startAlt = isDark
-                ? (Color)ColorConverter.ConvertFromString("#1B335A")
-                : (Color)ColorConverter.ConvertFromString("#D6EAFF");
-
-            Color endBase = isDark
-                ? (Color)ColorConverter.ConvertFromString("#1F4068")
-                : (Color)ColorConverter.ConvertFromString("#D6EAFF");
-
-            Color endAlt = isDark
-                ? (Color)ColorConverter.ConvertFromString("#1B1B2F")
-                : (Color)ColorConverter.ConvertFromString("#B8DBFF");
+            // The palette is the single source of banner colors for both themes.
+            Color startBase = ((SolidColorBrush)FindResource("FeaturedBannerStartBrush")).Color;
+            Color startAlt = ((SolidColorBrush)FindResource("FeaturedBannerStartAltBrush")).Color;
+            Color endBase = ((SolidColorBrush)FindResource("FeaturedBannerEndBrush")).Color;
+            Color endAlt = ((SolidColorBrush)FindResource("FeaturedBannerEndAltBrush")).Color;
 
             GradStop0.Color = startBase;
             GradStop1.Color = endBase;

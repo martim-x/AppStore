@@ -24,6 +24,7 @@ internal sealed class FormFields
         {
             if (child is TextBox box)
             {
+                if (box.IsReadOnly) continue;
                 var path = box.GetBindingExpression(TextBox.TextProperty)?.ParentBinding.Path.Path;
                 if (path == null) continue;
                 var name = path.Substring(path.LastIndexOf('.') + 1);

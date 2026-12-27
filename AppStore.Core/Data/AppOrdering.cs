@@ -20,10 +20,9 @@ namespace AppStore.Core.Data
             "downloads" => apps
                 .OrderByDescending(app => app.DownloadCount)
                 .ThenByDescending(app => app.Rating),
-            "featured" => apps
+            _ => apps
                 .OrderByDescending(app => app.IsFeatured)
                 .ThenByDescending(app => app.Rating),
-            _ => apps.OrderByDescending(app => app.IsFeatured).ThenByDescending(app => app.Rating),
         };
     }
 }

@@ -8,12 +8,8 @@
   <sys:String x:Key="CurrentLanguage">en</sys:String>
   <!-- Sidebar categories -->
   <sys:String x:Key="CatDiscover">Discover</sys:String>
-  <sys:String x:Key="CatCreate">Create</sys:String>
-  <sys:String x:Key="CatWork">Work</sys:String>
-  <sys:String x:Key="CatPlay">Play</sys:String>
-  <sys:String x:Key="CatDevelop">Develop</sys:String>
   <sys:String x:Key="CatCategories">Categories</sys:String>
-  <sys:String x:Key="CatInstalled">Installed</sys:String>
+  <sys:String x:Key="CatInstalled">Library</sys:String>
   <!-- App categories (данные БД локализуются конвертером CategoryConverter) -->
   <sys:String x:Key="Cat01Development">Development</sys:String>
   <sys:String x:Key="Cat02Design">Design</sys:String>
@@ -27,24 +23,51 @@
   <sys:String x:Key="Cat10Health">Health</sys:String>
   <!-- Section headers -->
   <sys:String x:Key="TopApps">Top Apps</sys:String>
-  <sys:String x:Key="SeeAll">See All</sys:String>
+  <sys:String x:Key="EmptyCategory">Empty</sys:String>
+  <sys:String x:Key="ViewCategory">View</sys:String>
+  <sys:String x:Key="SeeAll">Show more</sys:String>
   <sys:String x:Key="Filters">Filters</sys:String>
   <sys:String x:Key="AddApp">Add App</sys:String>
   <sys:String x:Key="EditApp">Edit App</sys:String>
+  <sys:String x:Key="PackageHeading">App package</sys:String>
+  <sys:String x:Key="PackageChooseZip">Choose ZIP</sys:String>
+  <sys:String x:Key="PackageZipFilter">ZIP archives (*.zip)|*.zip</sys:String>
+  <sys:String x:Key="AppColorHex">App color (HEX)</sys:String>
+  <sys:String x:Key="PackageReplaceZip">Change ZIP</sys:String>
+  <sys:String x:Key="PackageReplaceTitle">Replace ZIP?</sys:String>
+  <sys:String x:Key="PackageReplaceMessage">Purchases are retained. Installed copies are not automatically updated; remove the local copy and reinstall to use the new version.</sys:String>
+  <sys:String x:Key="PackageReplaceConfirm">Replace</sys:String>
+  <sys:String x:Key="PackageClearZip">Clear selection</sys:String>
+  <sys:String x:Key="PackageChecking">Checking ZIP…</sys:String>
+  <sys:String x:Key="PackageEntryExe">Main executable</sys:String>
+  <sys:String x:Key="PackageSelectExe">Choose the main executable by its path in the ZIP.</sys:String>
+  <sys:String x:Key="PackageZipSize">ZIP size</sys:String>
+  <sys:String x:Key="PackageNumberCulture">en</sys:String>
+  <sys:String x:Key="PackageSizeKB">KB</sys:String>
+  <sys:String x:Key="PackageSizeMB">MB</sys:String>
+  <sys:String x:Key="PackageInvalidZip">The archive is not a supported ZIP or is damaged. Choose another ZIP without a password.</sys:String>
+  <sys:String x:Key="PackageMissingExecutable">The ZIP does not contain an .exe file.</sys:String>
+  <sys:String x:Key="PackageUnsafePath">The ZIP contains unsafe or conflicting paths.</sys:String>
+  <sys:String x:Key="PackageEmpty">The package is empty.</sys:String>
+  <sys:String x:Key="PackageLimitExceeded">The ZIP exceeds the file count or unpacked size limit.</sys:String>
+  <sys:String x:Key="PackageReadError">Cannot read the ZIP. Check that the file is available and try again.</sys:String>
+  <sys:String x:Key="PackageChanged">The ZIP failed verification. Select and check the archive again.</sys:String>
+  <sys:String x:Key="PackageMetadataError">Cannot read the package details. Close the form and reopen the app to retry.</sys:String>
+  <sys:String x:Key="PackageSaving">Saving…</sys:String>
+  <sys:String x:Key="PackageSaveError">The app could not be saved. You can try again.</sys:String>
   <!-- Featured banner -->
+  <sys:String x:Key="FeaturedDetails">Details</sys:String>
   <sys:String x:Key="FeaturedToday">FEATURED TODAY</sys:String>
   <sys:String x:Key="Download">Download</sys:String>
   <!-- App detail tiles -->
+  <sys:String x:Key="NoRatings">No ratings</sys:String>
   <sys:String x:Key="TileRatings">Ratings</sys:String>
   <sys:String x:Key="TileAge">Age</sys:String>
   <sys:String x:Key="TileYears">Years</sys:String>
   <sys:String x:Key="TileDev">Developer</sys:String>
-  <sys:String x:Key="TileDevLabel">Developer</sys:String>
   <sys:String x:Key="TileLang">Language</sys:String>
   <sys:String x:Key="TileSize">Size</sys:String>
-  <sys:String x:Key="BtnGet">Install</sys:String>
   <sys:String x:Key="Free">Free</sys:String>
-  <sys:String x:Key="BtnUninstall">Delete</sys:String>
   <!-- Detail view -->
   <sys:String x:Key="Back">Back</sys:String>
   <sys:String x:Key="EditBtn">Edit</sys:String>
@@ -59,14 +82,13 @@
   <!-- Filter popup -->
   <sys:String x:Key="SortBy">Sort by</sys:String>
   <sys:String x:Key="SortFeatured">Featured</sys:String>
-  <sys:String x:Key="SortRating">Rating ↓</sys:String>
-  <sys:String x:Key="SortPriceAsc">Price ↑</sys:String>
-  <sys:String x:Key="SortPriceDesc">Price ↓</sys:String>
-  <sys:String x:Key="SortDownloads">Downloads</sys:String>
-  <sys:String x:Key="SortNewest">Newest</sys:String>
-  <sys:String x:Key="SortName">Name A→Z</sys:String>
-  <sys:String x:Key="MinRating">Min Rating</sys:String>
-  <sys:String x:Key="PriceRange">Price Range</sys:String>
+  <sys:String x:Key="SortRating">Rating (descending)</sys:String>
+  <sys:String x:Key="SortPriceAsc">Price (ascending)</sys:String>
+  <sys:String x:Key="SortPriceDesc">Price (descending)</sys:String>
+  <sys:String x:Key="SortDownloads">Downloads (descending)</sys:String>
+  <sys:String x:Key="SortNewest">Newest first</sys:String>
+  <sys:String x:Key="SortName">Alphabetical order</sys:String>
+  <sys:String x:Key="MinRating">Minimum rating</sys:String>
   <sys:String x:Key="DownloadedOnly">Downloaded only</sys:String>
   <sys:String x:Key="ResetFilters">Reset Filters</sys:String>
   <sys:String x:Key="RestoreData">Restore Default Apps</sys:String>
@@ -77,24 +99,14 @@
   <sys:String x:Key="Rating">Rating</sys:String>
   <sys:String x:Key="AgeRating">Age Rating</sys:String>
   <sys:String x:Key="Discount">Discount %</sys:String>
-  <sys:String x:Key="TagsHint">comma separated</sys:String>
-  <sys:String x:Key="InStock">In Stock</sys:String>
+  <sys:String x:Key="TagsHint">Letters, digits, spaces, + # - .; separate tags with ; (e.g. C++; Photo Editing)</sys:String>
+  <sys:String x:Key="InStock">Available in catalog</sys:String>
   <sys:String x:Key="Featured">Featured</sys:String>
   <sys:String x:Key="Cancel">Cancel</sys:String>
   <sys:String x:Key="Save">Save</sys:String>
   <!-- Dialogs -->
-  <sys:String x:Key="EditAppTitle">Edit App</sys:String>
-  <sys:String x:Key="DeleteAppTitle">Delete App</sys:String>
-  <sys:String x:Key="DeleteConfirmTitle">Delete App?</sys:String>
-  <sys:String x:Key="DeleteConfirmMsg"
-    >This action cannot be undone. The app will be permanently
-    removed.</sys:String
-  >
-  <sys:String x:Key="DeleteBtn">Delete</sys:String>
   <sys:String x:Key="RestoreConfirmTitle">Restore Defaults?</sys:String>
-  <sys:String x:Key="RestoreConfirmMsg"
-    >Restore the 12 original apps? This removes installations and ratings for all users. Accounts and profiles will be kept.</sys:String
-  >
+  <sys:String x:Key="RestoreConfirmMsg">Restore missing default cards? Cards with purchases or ZIP packages, balances and local installations will remain. Unpurchased cards without a ZIP will be removed.</sys:String>
   <sys:String x:Key="RestoreBtn">Restore</sys:String>
   <!-- Empty state -->
   <sys:String x:Key="NoAppsFound">No Apps Found</sys:String>
@@ -125,8 +137,8 @@
   <sys:String x:Key="LabelOldPassword">Current Password</sys:String>
   <sys:String x:Key="LabelNewPassword">New Password</sys:String>
   <sys:String x:Key="ChangePassword">Change Password</sys:String>
-  <sys:String x:Key="HealthCheckRefresh">Check</sys:String>
-  <sys:String x:Key="HealthCheckHint">Check database availability</sys:String>
+  <sys:String x:Key="PasswordChangeError">Unable to change the password. Try again.</sys:String>
+  <sys:String x:Key="PasswordChangeAccountChanged">The account changed. Reopen the profile.</sys:String>
   <sys:String x:Key="DarkModeLabel">Dark Mode</sys:String>
   <sys:String x:Key="DarkModeHint">Switch app appearance</sys:String>
   <!-- Registration (APP-002) -->
@@ -141,6 +153,7 @@
   <sys:String x:Key="RegisterErrorPasswordShort">Password must be at least 8 characters</sys:String>
   <sys:String x:Key="RegisterErrorLoginTaken">This login is already taken</sys:String>
   <sys:String x:Key="RegisterErrorPasswordMismatch">Passwords do not match</sys:String>
+  <sys:String x:Key="RatingRequiresInstallation">Install the app to rate it.</sys:String>
   <sys:String x:Key="YourRating">Your rating:</sys:String>
   <sys:String x:Key="LanguageLabel">Interface language</sys:String>
   <sys:String x:Key="LanguageHint">Russian or English</sys:String>
@@ -151,11 +164,53 @@
   <sys:String x:Key="FieldLimit120">Use up to 120 characters</sys:String>
   <sys:String x:Key="FieldEmail">Enter an address like name@example.com</sys:String>
   <sys:String x:Key="FieldTagLimit">Use up to 60 characters per tag</sys:String>
+  <sys:String x:Key="FieldTagCharacters">Use letters, digits, spaces and + # - .; separate tags with ;</sys:String>
   <sys:String x:Key="FieldAge">Select an age rating from the list</sys:String>
   <sys:String x:Key="FieldHex">Use #RRGGBB or #AARRGGBB</sys:String>
   <sys:String x:Key="FieldVersion">Enter a version such as 1.0 or 2.1.0-beta</sys:String>
-  <sys:String x:Key="FieldDiscount">Enter a discount from 0 to 100%</sys:String>
-  <sys:String x:Key="FieldRating">Enter a rating from 0 to 5</sys:String>
-  <sys:String x:Key="FieldNumber">Enter a number greater than or equal to zero</sys:String>
+  <sys:String x:Key="FieldDiscount">Enter a discount from 0 to 99%</sys:String>
+  <sys:String x:Key="FieldNumber">Enter a price from 0 to 9999999999.99 without fractional cents</sys:String>
+  <sys:String x:Key="FieldPositiveSize">Enter a size greater than zero</sys:String>
   <sys:String x:Key="FieldOldPassword">Current password is incorrect</sys:String>
+  <sys:String x:Key="WalletUnavailable">Unavailable</sys:String>
+  <sys:String x:Key="LibraryPurchasedSection">Purchased</sys:String>
+  <sys:String x:Key="LibraryInstalledSection">Installed</sys:String>
+  <sys:String x:Key="LibraryUnavailableSection">Unavailable</sys:String>
+  <sys:String x:Key="LibraryEmptySection">No apps</sys:String>
+  <sys:String x:Key="LibraryError">Could not load library</sys:String>
+
+  <sys:String x:Key="OwnedOpenButton">Open</sys:String>
+  <sys:String x:Key="OwnedInstallButton">Install</sys:String>
+  <sys:String x:Key="OwnedRemoveButton">Delete</sys:String>
+  <sys:String x:Key="OwnedRemoveTitle">Delete app?</sys:String>
+  <sys:String x:Key="OwnedRemoveMessage">Delete the app “{0}”?</sys:String>
+  <sys:String x:Key="OwnedRemovePurchaseKept">Your purchase will be retained.</sys:String>
+  <sys:String x:Key="OwnedRemoveUnavailable">Delete the app “{0}”? Reinstallation may be unavailable until the ZIP is restored.</sys:String>
+  <sys:String x:Key="OwnedActionTitle">Application</sys:String>
+  <sys:String x:Key="OwnedOk">OK</sys:String>
+  <sys:String x:Key="OwnedActionFailed">The operation failed. Check file availability and try again.</sys:String>
+  <sys:String x:Key="OwnedInstallUnavailable">Installation is temporarily unavailable. Your purchase is retained.</sys:String>
+  <sys:String x:Key="OwnedActionChanged">The state changed or the operation is unavailable. Refresh the card and confirm again.</sys:String>
+  <sys:String x:Key="OwnedRemoveInUse">The application is in use. Close it and retry deletion.</sys:String>
+  <sys:String x:Key="PurchaseResultTitle">Purchase</sys:String>
+  <sys:String x:Key="RatingActionTitle">Rating</sys:String>
+  <sys:String x:Key="OpenActionTitle">Launch</sys:String>
+  <sys:String x:Key="InstallActionTitle">Installation</sys:String>
+  <sys:String x:Key="RemoveActionTitle">Removal</sys:String>
+  <sys:String x:Key="PurchaseTitle">Buy app</sys:String>
+  <sys:String x:Key="MaximumPriceLabel">Max:</sys:String>
+  <sys:String x:Key="PurchaseFreePrice">free</sys:String>
+  <sys:String x:Key="PurchaseConfirmMessage">Buy {0} for {1}?</sys:String>
+  <sys:String x:Key="PurchaseFreeConfirmMessage">Buy {0} for {1}?</sys:String>
+  <sys:String x:Key="PurchaseBuy">Buy</sys:String>
+  <sys:String x:Key="PurchaseGet">Buy</sys:String>
+  <sys:String x:Key="PurchasePriceChanged">The price changed. Review it and confirm again.</sys:String>
+  <sys:String x:Key="PurchaseInsufficient">Insufficient funds. The purchase was not completed.</sys:String>
+  <sys:String x:Key="PurchaseUnavailable">Package unavailable. Purchase is disabled.</sys:String>
+  <sys:String x:Key="PurchaseUncertain">Could not confirm the result. Check your library and balance before trying again.</sys:String>
+  <sys:String x:Key="StoreStorageUnavailable">Installation storage is unavailable. Purchases are retained.</sys:String>
+  <sys:String x:Key="StoreRetry">Retry</sys:String>
+  <sys:String x:Key="OwnedMissingExecutable">Unavailable: the selected EXE was not found. Your purchase is retained.</sys:String>
+  <sys:String x:Key="OwnedStartFailed">The selected EXE exists, but the app could not be started.</sys:String>
+  <sys:String x:Key="UnavailableButton">Unavailable</sys:String>
 </ResourceDictionary>

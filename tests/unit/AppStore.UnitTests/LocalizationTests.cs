@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using AppStore.Core.Data;
@@ -17,105 +18,40 @@ namespace AppStore.UnitTests.Models
     {
         // ── Выбор описания по языку ──────────────────────────────────────────
 
-        [Fact]
-        public void GetDescriptionByLang_EnWithEnText_ReturnsEnglish()
+        [Theory]
+        [InlineData("en", "English description", "English description")]
+        [InlineData("ru", "English description", "Русское описание")]
+        [InlineData("en", null, "Русское описание")]
+        [InlineData("en", "", "Русское описание")]
+        [InlineData("en", "   ", "Русское описание")]
+        [InlineData("de", "English description", "Русское описание")]
+        [InlineData(null, "English description", "Русское описание")]
+        public void GetDescriptionByLang_ChoosesTranslationOrFallback(string? language, string? english, string expected)
         {
-            var app = new App
-            {
-                Description = "Русское описание",
-                DescriptionEn = "English description",
-            };
-
-            app.GetDescriptionByLang("en").Should().Be("English description");
-        }
-
-        [Fact]
-        public void GetDescriptionByLang_Ru_ReturnsRussianDescription()
-        {
-            var app = new App
-            {
-                Description = "Русское описание",
-                DescriptionEn = "English description",
-            };
-
-            app.GetDescriptionByLang("ru").Should().Be("Русское описание");
-        }
-
-        [Fact]
-        public void GetDescriptionByLang_EnWithNullEn_FallsBackToDescription()
-        {
-            var app = new App
-            {
-                Description = "Русское описание",
-                DescriptionEn = null,
-            };
-
-            app.GetDescriptionByLang("en").Should().Be("Русское описание");
-        }
-
-        [Fact]
-        public void GetDescriptionByLang_EnWithEmptyEn_FallsBackToDescription()
-        {
-            var app = new App
-            {
-                Description = "Русское описание",
-                DescriptionEn = string.Empty,
-            };
-
-            app.GetDescriptionByLang("en").Should().Be("Русское описание");
-        }
-
-        [Fact]
-        public void GetDescriptionByLang_EnWithWhitespaceEn_FallsBackToDescription()
-        {
-            var app = new App
-            {
-                Description = "Русское описание",
-                DescriptionEn = "   ",
-            };
-
-            app.GetDescriptionByLang("en").Should().Be("Русское описание");
-        }
-
-        [Fact]
-        public void GetDescriptionByLang_UnknownLang_FallsBackToDescription()
-        {
-            var app = new App
-            {
-                Description = "Русское описание",
-                DescriptionEn = "English description",
-            };
-
-            app.GetDescriptionByLang("de").Should().Be("Русское описание");
-            app.GetDescriptionByLang(null).Should().Be("Русское описание");
+            var app = new App { Description = "Русское описание", DescriptionEn = english };
+            app.GetDescriptionByLang(language).Should().Be(expected);
         }
 
         // ── Seed-данные ───────────────────────────────────────────────────────
 
         [Fact]
-        public void SeedApps_AllTwelveApps_HaveBothLanguageDescriptions()
+        public void SeedApps_CategoriesAndBothLanguageDescriptionsAreValid()
         {
             var apps = SeedViaJsonRep();
 
-            apps.Should().HaveCount(12);
+            apps.Should().HaveCount(25);
 
+            apps.GroupBy(a => a.Category).ToDictionary(g => g.Key, g => g.Count())
+                .Should().BeEquivalentTo(new Dictionary<string, int>
+                {
+                    ["Development"] = 4, ["Design"] = 2, ["Productivity"] = 3,
+                    ["Games"] = 1, ["Media"] = 3, ["Social"] = 4,
+                    ["Utilities"] = 2, ["Education"] = 2, ["Finance"] = 3, ["Health"] = 1
+                });
             foreach (var app in apps)
             {
-                app.Description.Should().NotBeNullOrWhiteSpace(
-                    $"seed-приложение {app.ShortName} должно иметь русский текст");
-                app.DescriptionEn.Should().NotBeNullOrWhiteSpace(
-                    $"seed-приложение {app.ShortName} должно иметь английский текст");
-            }
-        }
-
-        [Fact]
-        public void SeedApps_Descriptions_DoNotContainEmDash()
-        {
-            var apps = SeedViaJsonRep();
-
-            apps.Should().HaveCount(12);
-            foreach (var app in apps)
-            {
+                app.Description.Should().NotBeNullOrWhiteSpace($"seed-приложение {app.ShortName} должно иметь русский текст");
+                app.DescriptionEn.Should().NotBeNullOrWhiteSpace($"seed-приложение {app.ShortName} должно иметь английский текст");
                 app.Description.Should().NotContain("—", $"Russian description for {app.ShortName}");
                 app.DescriptionEn.Should().NotContain("—", $"English description for {app.ShortName}");
             }

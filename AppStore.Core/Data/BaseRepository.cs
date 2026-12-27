@@ -1,8 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Security.Cryptography;
-using System.Text;
-using BCrypt.Net;
+using Project.Services;
 
 namespace AppStore.Core.Data
 {
@@ -13,6 +11,8 @@ namespace AppStore.Core.Data
     /// </summary>
     public abstract class BaseRepository : IRepository
     {
+        public abstract void SetCurrentUser(Guid? userId);
+
         // ── Абстрактные методы — Apps ───────────────────────────────────────────
 
         public abstract List<App> GetAllApps();
@@ -42,13 +42,7 @@ namespace AppStore.Core.Data
         /// Хеширует пароль через BCrypt (work factor 12). Используется для seed-данных.
         /// </summary>
         protected static string HashPassword(string password) =>
-            BCrypt.Net.BCrypt.HashPassword(password, 12);
-
-        /// <summary>
-        /// Legacy SHA-256 для обратной совместимости (если нужно).
-        /// </summary>
-        protected static string HashPasswordSHA256(string password) =>
-            Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(password))).ToLower();
+            new BCryptHasher().HashPassword(password);
 
         protected static DateTime Utc(int year, int month, int day) =>
             DateTime.SpecifyKind(new DateTime(year, month, day), DateTimeKind.Unspecified);
@@ -69,8 +63,6 @@ namespace AppStore.Core.Data
                         "Figma is a collaborative design tool for creating interfaces and interactive prototypes.",
                     Developer = "Figma, Inc.",
                     Category = "Design",
-                    Rating = 4.8,
-                    RatingCount = 125430,
                     Price = 0,
                     Version = "116.7.0",
                     SizeMB = 186.3,
@@ -94,8 +86,6 @@ namespace AppStore.Core.Data
                         "Slack brings team conversations, shared files, and work tools together in one place.",
                     Developer = "Slack Technologies, LLC",
                     Category = "Productivity",
-                    Rating = 4.7,
-                    RatingCount = 980500,
                     Price = 0,
                     Version = "4.35.126",
                     SizeMB = 271.4,
@@ -119,8 +109,6 @@ namespace AppStore.Core.Data
                         "Xcode is Apple's development environment for building apps for its platforms.",
                     Developer = "Apple",
                     Category = "Development",
-                    Rating = 3.9,
-                    RatingCount = 340200,
                     Price = 0,
                     Version = "15.3",
                     SizeMB = 12800,
@@ -144,9 +132,7 @@ namespace AppStore.Core.Data
                         "Adobe Photoshop is an image editor for photo retouching and digital artwork.",
                     Developer = "Adobe Inc.",
                     Category = "Design",
-                    Rating = 4.6,
-                    RatingCount = 620000,
-                    Price = 54.99,
+                    Price = 54.99m,
                     Version = "25.5",
                     SizeMB = 3200,
                     Country = "US",
@@ -170,8 +156,6 @@ namespace AppStore.Core.Data
                         "Notion organizes notes, tasks, documents, and team knowledge in one workspace.",
                     Developer = "Notion Labs, Inc.",
                     Category = "Productivity",
-                    Rating = 4.5,
-                    RatingCount = 450300,
                     Price = 0,
                     Version = "3.0.1",
                     SizeMB = 142.8,
@@ -194,8 +178,6 @@ namespace AppStore.Core.Data
                         "Discord lets people communicate through voice, video, and text channels.",
                     Developer = "Discord Inc.",
                     Category = "Social",
-                    Rating = 4.6,
-                    RatingCount = 1200000,
                     Price = 0,
                     Version = "0.0.314",
                     SizeMB = 309.5,
@@ -219,8 +201,6 @@ namespace AppStore.Core.Data
                         "Visual Studio Code is a source code editor with debugging and extension support.",
                     Developer = "Microsoft Corporation",
                     Category = "Development",
-                    Rating = 4.9,
-                    RatingCount = 890000,
                     Price = 0,
                     Version = "1.88.0",
                     SizeMB = 198.7,
@@ -244,9 +224,7 @@ namespace AppStore.Core.Data
                         "Final Cut Pro is Apple's video editing software for Mac.",
                     Developer = "Apple",
                     Category = "Media",
-                    Rating = 4.7,
-                    RatingCount = 280000,
-                    Price = 299.99,
+                    Price = 299.99m,
                     Version = "10.7.0",
                     SizeMB = 3800,
                     Country = "US",
@@ -269,9 +247,7 @@ namespace AppStore.Core.Data
                         "Logic Pro is a music production app for recording, editing, and mixing audio on Mac.",
                     Developer = "Apple",
                     Category = "Media",
-                    Rating = 4.8,
-                    RatingCount = 195000,
-                    Price = 199.99,
+                    Price = 199.99m,
                     Version = "11.0",
                     SizeMB = 1200,
                     Country = "US",
@@ -293,8 +269,6 @@ namespace AppStore.Core.Data
                         "Steam is a platform for purchasing, downloading, and playing PC games.",
                     Developer = "Valve Corporation",
                     Category = "Games",
-                    Rating = 4.3,
-                    RatingCount = 760000,
                     Price = 0,
                     Version = "3.0",
                     SizeMB = 347.2,
@@ -317,8 +291,6 @@ namespace AppStore.Core.Data
                         "Spotify offers music, podcasts, and audiobooks for streaming.",
                     Developer = "Spotify AB",
                     Category = "Media",
-                    Rating = 4.4,
-                    RatingCount = 2100000,
                     Price = 0,
                     Version = "1.2.32",
                     SizeMB = 231.5,
@@ -342,8 +314,6 @@ namespace AppStore.Core.Data
                         "Telegram is a cloud messaging app for sharing messages and files across devices.",
                     Developer = "Telegram FZ-LLC",
                     Category = "Social",
-                    Rating = 4.7,
-                    RatingCount = 1800000,
                     Price = 0,
                     Version = "10.9.2",
                     SizeMB = 98.4,
@@ -356,6 +326,52 @@ namespace AppStore.Core.Data
                     ReleaseDate = Utc(2013, 8, 14),
                     Tags = new() { "Messaging", "Privacy", "Social", "Chat" },
                 },
+                CreateSeedApp("5fad72e5-4103-45e6-8238-b06d01e491e6", "Sublime Text", "Sublime Text", "Sublime HQ", "Development",
+                    "Sublime Text представляет собой быстрый редактор кода и текста с подсветкой синтаксиса, множественным выделением и удобной навигацией по проекту.", "Sublime Text is a fast text and code editor with syntax highlighting, multiple selections, and efficient project navigation.", 54.99m, "#FF9800"),
+                CreateSeedApp("355a33d8-7e3a-4d4d-b8a9-6da1d223dfbb", "GitHub Desktop", "GitHub Desktop", "GitHub", "Development",
+                    "GitHub Desktop упрощает работу с репозиториями Git: просматривайте изменения, создавайте ветки, коммиты и синхронизируйте проекты без командной строки.", "GitHub Desktop simplifies working with Git repositories. Review changes, create branches and commits, and sync projects without using the command line.", 0m, "#24292F"),
+                CreateSeedApp("70c8a452-9b5d-46e5-b235-26919426a197", "Trello", "Trello", "Atlassian", "Productivity",
+                    "Trello помогает планировать проекты и повседневные задачи с помощью наглядных досок, списков и карточек. Удобно отслеживать прогресс команды и сроки.", "Trello helps organize projects and daily tasks using visual boards, lists, and cards. Track team progress and deadlines in one place.", 0m, "#0079BF"),
+                CreateSeedApp("9b2d6bf6-bd3d-4d65-9104-d7fff16048ca", "Signal", "Signal Messenger", "Signal Foundation", "Social",
+                    "Signal предназначен для защищённого обмена сообщениями, голосовых и видеозвонков. Поддерживает личное общение и групповые чаты с шифрованием.", "Signal provides private messaging, voice calls, and video calls. It supports encrypted personal conversations and group chats.", 0m, "#3A76F0"),
+                CreateSeedApp("adf12bb9-0b70-482e-bb35-d9e7655e0c7d", "WhatsApp", "WhatsApp", "Meta", "Social",
+                    "WhatsApp позволяет общаться в личных и групповых чатах, обмениваться фотографиями и документами, совершать голосовые и видеозвонки.", "WhatsApp brings personal and group messaging, photo and document sharing, and voice and video calls together.", 0m, "#25D366"),
+                CreateSeedApp("ab4198af-470d-49a1-ab61-0570931233b6", "7-Zip", "7-Zip File Archiver", "Igor Pavlov", "Utilities",
+                    "7-Zip представляет собой утилиту для создания и распаковки архивов. Поддерживает различные форматы, помогает уменьшать размер файлов и защищать архивы паролем.", "7-Zip creates and extracts archives in a variety of formats. Compress files to save space and protect archives with a password.", 0m, "#C0392B"),
+                CreateSeedApp("8a4fcc2f-bd0b-49be-9462-509bada17cf9", "PowerToys", "Microsoft PowerToys", "Microsoft", "Utilities",
+                    "Microsoft PowerToys расширяет возможности Windows, помогая организовать окна, быстро находить команды и выполнять повседневные операции с файлами.", "Microsoft PowerToys extends Windows with productivity utilities for organizing windows, finding commands, and performing everyday file operations.", 0m, "#2B579A"),
+                CreateSeedApp("5e5af76e-166a-4bbb-9236-26e65cb61ecd", "Anki", "Anki Flashcards", "Anki", "Education",
+                    "Anki помогает запоминать материал с помощью карточек и интервального повторения. Подходит для изучения языков, подготовки к экзаменам и освоения терминов.", "Anki helps you remember material using flashcards and spaced repetition. It is useful for learning languages, preparing for exams, and mastering terminology.", 0m, "#1679C5"),
+                CreateSeedApp("0a1c4e9f-467a-4857-b400-58a0ffcaed59", "Duolingo", "Duolingo", "Duolingo", "Education",
+                    "Duolingo предлагает короткие интерактивные упражнения для изучения иностранных языков. Занятия помогают тренировать чтение, письмо и восприятие речи.", "Duolingo offers short interactive language lessons that help you practice reading, writing, and listening comprehension.", 0m, "#58CC02"),
+                CreateSeedApp("f9d3e836-1b5c-4e81-932d-823293a3a6b7", "GnuCash", "GnuCash", "GnuCash Project", "Finance",
+                    "GnuCash помогает вести личный и небольшой бизнес-учёт: регистрировать доходы и расходы, управлять счетами и формировать финансовые отчёты.", "GnuCash helps manage personal and small-business accounting, record income and expenses, manage accounts, and generate financial reports.", 0m, "#0E8A60"),
+                CreateSeedApp("c735aeb4-b403-4f5e-9ec3-482cbfafc098", "TradingView", "TradingView", "TradingView", "Finance",
+                    "TradingView предоставляет интерактивные графики финансовых рынков, инструменты технического анализа и списки наблюдения за интересующими инструментами.", "TradingView provides interactive financial market charts, technical analysis tools, and watchlists for following instruments of interest.", 14.99m, "#2962FF"),
+                CreateSeedApp("f3a3a426-73ee-437c-a8df-f552d9ee98d7", "Money Manager", "Money Manager", "Realbyte", "Finance",
+                    "Money Manager помогает учитывать ежедневные расходы и доходы, распределять операции по категориям, контролировать бюджет и анализировать динамику финансов.", "Money Manager helps track everyday income and expenses, categorize transactions, manage a budget, and analyze financial trends.", 4.99m, "#ED8B00"),
+                CreateSeedApp("06dc04a9-fb57-4915-af8e-8ddfc2e0969c", "Fitbit", "Fitbit", "Google", "Health",
+                    "Fitbit помогает следить за физической активностью, тренировками и показателями сна. Наглядные сводки помогают формировать полезные ежедневные привычки.", "Fitbit helps track physical activity, workouts, and sleep metrics. Clear summaries support building healthier daily habits.", 0m, "#00B0B9"),
+            };
+
+        private static App CreateSeedApp(string id, string shortName, string fullName,
+            string developer, string category, string description, string descriptionEn,
+            decimal price, string color) => new()
+            {
+                Id = Guid.Parse(id),
+                ShortName = shortName,
+                FullName = fullName,
+                Developer = developer,
+                Category = category,
+                Description = description,
+                DescriptionEn = descriptionEn,
+                Price = price,
+                Version = "1.0",
+                Country = "US",
+                AgeRating = "4+",
+                Color = color,
+                ReleaseDate = Utc(2024, 1, 1),
+                IsInStock = true
             };
 
         // ── Seed — Users ─────────────────────────────────────────────────────────
@@ -372,6 +388,7 @@ namespace AppStore.Core.Data
                     LastName = "User",
                     Email = "admin@appstore.local",
                     Role = UserRole.Admin,
+                    Balance = User.StartingBalance,
                     AvatarColor = "#FF3B30",
                 },
                 new User
@@ -383,6 +400,7 @@ namespace AppStore.Core.Data
                     LastName = "User",
                     Email = "user@appstore.local",
                     Role = UserRole.User,
+                    Balance = User.StartingBalance,
                     AvatarColor = "#34C759",
                 },
             };

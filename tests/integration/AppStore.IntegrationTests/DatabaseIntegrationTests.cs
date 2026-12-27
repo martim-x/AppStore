@@ -3,9 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using AppStore.Core.Data;
 using AppStore.Core.Configuration;
@@ -15,19 +13,18 @@ using FluentAssertions;
 
 namespace AppStore.IntegrationTests
 {
-    public class DatabaseIntegrationTests : IAsyncLifetime
+    public partial class DatabaseIntegrationTests : IDisposable
     {
-        private readonly IServiceProvider _services;
-        private PostgreSQLRepEF _repository;
-        private IAuthService _authService;
-        private PostgreDbContext _dbContext;
+        private readonly PostgreSQLRepEF _repository;
+        private readonly IAuthService _authService;
+        private readonly PostgreDbContext _dbContext;
 
         public DatabaseIntegrationTests()
         {
             // Локальные значения по умолчанию. В CI они перекрываются
             // переменными окружения от service container
             // (DB_HOST=postgres, DB_PORT_FROM=5432, DB_NAME=appstore_test,
-            //  DB_ADMIN=postgres, DB_ADMIN_PASS=postgres) — тесты используют
+            //  DB_ADMIN=postgres, DB_ADMIN_PASS задан в CI) — тесты используют
             // ровно те ключи, поэтому здесь проверяется «уже задано?».
             // Файл .env из корня репозитория тестовому проекту недоступен:
             // он ищется относительно bin-папки проекта, а не репозитория.
@@ -38,7 +35,7 @@ namespace AppStore.IntegrationTests
                 // Восстановление заменяет каталог и удаляет установки и оценки.
                 ["DB_NAME"] = "appstore_test",
                 ["DB_ADMIN"] = "postgres",
-                ["DB_ADMIN_PASS"] = "changeme"
+
             };
 
             foreach (var kvp in defaults)
@@ -47,64 +44,33 @@ namespace AppStore.IntegrationTests
                     Environment.SetEnvironmentVariable(kvp.Key, kvp.Value);
             }
 
-            // Environment variables are set by CI service container
-            // DB_HOST=postgres, DB_PORT_FROM=5432, DB_NAME=appstore_test, etc.
+            // Пароль тестовой роли передаётся явно и не хранится в исходниках.
+            if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("DB_ADMIN_PASS")))
+                throw new InvalidOperationException("Set DB_ADMIN_PASS for the isolated PostgreSQL test server.");
 
-            // Force Settings to reload from environment
-            var loadMethod = typeof(Settings).GetMethod("LoadFromEnvironment", BindingFlags.NonPublic | BindingFlags.Instance);
-            loadMethod?.Invoke(Settings.Instance, null);
+            // Проверяем назначение до создания БД, миграций и заполнения каталога.
+            var settings = Settings.Instance;
+            Assert.Equal("appstore_test", settings.DbName);
+            EnsureTestDatabaseExists(settings.DbName);
 
-            // Тестовая БД создаётся автоматически: работа идёт в отдельной базе,
-            // чтобы RestoreDefaults не стирал демо-данные рабочего стенда.
-            EnsureTestDatabaseExists();
-
-            // Build DI container for core services only
-            var services = new ServiceCollection();
-            services.AddSingleton(_ => Settings.Instance);
-            services.AddSingleton<IPasswordHasher, BCryptHasher>();
-            services.AddSingleton<SHA256Hasher>();
-            services.AddScoped<IRepository, PostgreSQLRepEF>();
-            services.AddScoped<PostgreSQLRepEF>();
-            services.AddSingleton<IUndoRedoService, UndoRedoService>();
-            services.AddScoped<IAuthService, AuthService>();
-
-            _services = services.BuildServiceProvider();
-
-            var connectionString = Settings.Instance.ConnectionString;
-
+            // Тесты с явной транзакцией используют один контекст без автоматических повторов.
             var options = new DbContextOptionsBuilder<PostgreDbContext>()
-                .UseNpgsql(connectionString)
+                .UseNpgsql(settings.ConnectionString)
                 .Options;
-
             _dbContext = new PostgreDbContext(options);
-            _repository = _services.GetRequiredService<PostgreSQLRepEF>();
-
-            // Replace the internal DbContext
-            var repoField = typeof(PostgreSQLRepEF).GetField("_db", BindingFlags.NonPublic | BindingFlags.Instance);
-            repoField?.SetValue(_repository, _dbContext);
-
+            _repository = new PostgreSQLRepEF(_dbContext, Guid.Empty);
             _authService = new AuthService(_repository, new BCryptHasher(), new SHA256Hasher());
         }
 
-        public async Task InitializeAsync()
-        {
-            // Ensure database is created and migrations applied
-            await _dbContext.Database.EnsureCreatedAsync();
-        }
-
-        public async Task DisposeAsync()
-        {
-            await _dbContext.DisposeAsync();
-        }
+        public void Dispose() => _dbContext.Dispose();
 
         /// <summary>
         /// Создать тестовую БД, если её ещё нет: миграции применяются позже,
         /// а подключение к несуществующей базе падает на открытии соединения.
         /// </summary>
-        private static void EnsureTestDatabaseExists()
+        private static void EnsureTestDatabaseExists(string database)
         {
-            var settings = Settings.Instance;
-            var adminBuilder = new NpgsqlConnectionStringBuilder(settings.ConnectionString)
+            var adminBuilder = new NpgsqlConnectionStringBuilder(Settings.Instance.ConnectionString)
             {
                 Database = "postgres"
             };
@@ -115,31 +81,37 @@ namespace AppStore.IntegrationTests
             using (var exists = new NpgsqlCommand(
                 "select 1 from pg_database where datname = @name", connection))
             {
-                exists.Parameters.AddWithValue("name", settings.DbName);
+                exists.Parameters.AddWithValue("name", database);
                 if (exists.ExecuteScalar() != null)
                     return;
             }
 
             using var create = new NpgsqlCommand(
-                $"create database \"{settings.DbName}\"", connection);
+                $"create database \"{database}\"", connection);
             create.ExecuteNonQuery();
         }
 
         [Fact]
-        public void Database_CanConnectAndSeed()
+        public void CleanCatalog_SeedsBothAccountsAndAllCategories()
         {
-            var users = _repository.GetAllUsers();
-            users.Should().NotBeEmpty();
-            users.Should().Contain(u => u.Login == "admin");
-            users.Should().Contain(u => u.Login == "user");
-        }
+            WithIsolatedCatalog(options =>
+            {
+                using var db = new PostgreDbContext(options);
+                var repository = new PostgreSQLRepEF(db, Guid.Empty);
+                var users = repository.GetAllUsers();
+                users.Should().Contain(u => u.Login == "admin" && u.Role == UserRole.Admin);
+                users.Should().Contain(u => u.Login == "user" && u.Role == UserRole.User);
 
-        [Fact]
-        public void Apps_AreSeeded()
-        {
-            var apps = _repository.GetAllApps();
-            apps.Should().NotBeEmpty();
-            apps.Should().HaveCountGreaterOrEqualTo(10);
+                var apps = repository.GetAllApps();
+                apps.Should().HaveCount(25);
+                var categories = apps.GroupBy(app => app.Category).ToList();
+                categories.Should().HaveCount(10);
+                foreach (var category in categories)
+                {
+                    category.Key.Should().NotBeNullOrWhiteSpace();
+                    category.Count().Should().BeInRange(1, 4);
+                }
+            });
         }
 
         [Fact]
@@ -273,23 +245,18 @@ namespace AppStore.IntegrationTests
         [Fact]
         public void Repository_CanDownloadAndUninstallApp()
         {
-            // Use an existing user from seed data
-            var userId = Guid.Parse("414603a5-19f8-4920-8d61-1fb8384acfb6"); // user
-            var repoWithUser = new PostgreSQLRepEF(userId);
-            var repoField = typeof(PostgreSQLRepEF).GetField("_db", BindingFlags.NonPublic | BindingFlags.Instance);
-            repoField?.SetValue(repoWithUser, _dbContext);
+            var user = _repository.GetUserByLogin("user")!;
+            _repository.SetCurrentUser(user.Id);
+            var app = _repository.GetAllApps().First();
 
-            var apps = repoWithUser.GetAllApps();
-            var app = apps.First();
-
-            repoWithUser.DownloadApp(app.Id);
-            var downloaded = repoWithUser.GetAppById(app.Id);
+            _repository.DownloadApp(app.Id);
+            var downloaded = _repository.GetAppById(app.Id);
             downloaded.Should().NotBeNull();
             downloaded!.IsDownloaded.Should().BeTrue();
             downloaded.DownloadCount.Should().BeGreaterThan(0);
 
-            repoWithUser.UninstallApp(app.Id);
-            var uninstalled = repoWithUser.GetAppById(app.Id);
+            _repository.UninstallApp(app.Id);
+            var uninstalled = _repository.GetAppById(app.Id);
             uninstalled.Should().NotBeNull();
             uninstalled!.IsDownloaded.Should().BeFalse();
         }
@@ -297,35 +264,33 @@ namespace AppStore.IntegrationTests
         [Fact]
         public void RestoreDefaults_AdminReplacesAppsAndPreservesProfile()
         {
-            var admin = _repository.GetAllUsers().First(u => u.Role == UserRole.Admin);
-            _repository.SetCurrentUser(admin.Id);
-            var client = new User { Login = $"keep_{Guid.NewGuid():N}", FirstName = "Мария" };
-            _repository.AddUser(client);
-            var profileId = client.ProfileId;
-            try
+            WithIsolatedCatalog(options =>
             {
-                var before = _dbContext.Users.Select(u => u.Id).ToList();
+                using var db = new PostgreDbContext(options);
+                var repository = new PostgreSQLRepEF(db, Guid.Empty);
+                var admin = repository.GetAllUsers().First(u => u.Role == UserRole.Admin);
+                repository.SetCurrentUser(admin.Id);
+                var client = new User { Login = $"keep_{Guid.NewGuid():N}", FirstName = "Мария" };
+                repository.AddUser(client);
+                var profileId = client.ProfileId;
+                var before = db.Users.Select(u => u.Id).ToList();
                 var app = new App { ShortName = "Extra", FullName = "Extra", ReleaseDate = DateTime.Now };
-                _repository.AddApp(app);
-                _repository.DownloadApp(app.Id);
-                _repository.RateApp(app.Id, 4);
-                _repository.RestoreDefaults();
+                repository.AddApp(app);
+                repository.DownloadApp(app.Id);
+                repository.RateApp(app.Id, 4);
+                repository.RestoreDefaults();
 
-                _dbContext.ChangeTracker.Clear();
-                _dbContext.Apps.Count().Should().Be(12);
-                _dbContext.Apps.Any(a => a.Id == app.Id).Should().BeFalse();
-                _dbContext.AppRatings.Any().Should().BeFalse();
-                _dbContext.UserAppLinks.Any().Should().BeFalse();
-                _dbContext.Users.Select(u => u.Id).ToList().Should().BeEquivalentTo(before);
-                var saved = _repository.GetUserByLogin(client.Login)!;
+                db.ChangeTracker.Clear();
+                db.Apps.Count().Should().Be(25);
+                db.Apps.Any(a => a.Id == app.Id).Should().BeFalse();
+                db.AppRatings.Any().Should().BeFalse();
+                db.UserAppLinks.Any().Should().BeFalse();
+                db.Users.Select(u => u.Id).ToList().Should().BeEquivalentTo(before);
+                var saved = repository.GetUserByLogin(client.Login)!;
                 saved.Id.Should().Be(client.Id);
                 saved.ProfileId.Should().Be(profileId);
                 saved.FirstName.Should().Be("Мария");
-            }
-            finally
-            {
-                _dbContext.Users.Where(u => u.Id == client.Id).ExecuteDelete();
-            }
+            });
         }
 
         [Theory]
@@ -350,7 +315,7 @@ namespace AppStore.IntegrationTests
             Assert.Throws<UnauthorizedAccessException>(() => ado.RestoreDefaults());
             ado.SetCurrentUser(users.First(u => u.Role == UserRole.Admin).Id);
             ado.RestoreDefaults();
-            ado.GetAllApps().Should().HaveCount(12);
+            ado.GetAllApps().Should().HaveCount(25);
             ado.GetAllUsers().Select(u => u.Id).Should().BeEquivalentTo(users.Select(u => u.Id));
         }
 
@@ -488,7 +453,7 @@ namespace AppStore.IntegrationTests
         /// <summary>
         /// PostgreSQLRepADO читает .env (AppContext.BaseDirectory или CWD),
         /// а не переменные окружения — в тестовом bin .env нет, и ADO падает
-        /// на fallback-хосте 0.0.0.0. Создаём .env с тестовыми значениями.
+        /// на fallback-хосте 0.0.0.0. Создаём .env на том же тестовом сервере.
         ///
         /// Схема ADO отличается от EF-схемы (apps.country_id, apps.logo —
         /// только в DDL ADO), поэтому ADO-тесты идут в отдельную БД
@@ -499,38 +464,20 @@ namespace AppStore.IntegrationTests
 
         private static void EnsureAdoTestEnvironment()
         {
+            var settings = Settings.Instance;
             var envPath = Path.Combine(AppContext.BaseDirectory, ".env");
             File.WriteAllLines(
                 envPath,
                 new[]
                 {
-                    "DB_HOST=localhost",
-                    "DB_PORT_FROM=5433",
+                    $"DB_HOST={settings.DbHost}",
+                    $"DB_PORT_FROM={settings.DbPort}",
                     $"DB_NAME={AdoTestDbName}",
-                    "DB_ADMIN=postgres",
-                    "DB_ADMIN_PASS=changeme",
+                    $"DB_ADMIN={settings.DbUser}",
+                    $"DB_ADMIN_PASS={settings.DbPassword}",
                 });
 
-            var adminBuilder = new NpgsqlConnectionStringBuilder(
-                Settings.Instance.ConnectionString)
-            {
-                Database = "postgres",
-            };
-
-            using var connection = new NpgsqlConnection(adminBuilder.ConnectionString);
-            connection.Open();
-
-            using (var exists = new NpgsqlCommand(
-                "select 1 from pg_database where datname = @name", connection))
-            {
-                exists.Parameters.AddWithValue("name", AdoTestDbName);
-                if (exists.ExecuteScalar() != null)
-                    return;
-            }
-
-            using var create = new NpgsqlCommand(
-                $"create database \"{AdoTestDbName}\"", connection);
-            create.ExecuteNonQuery();
+            EnsureTestDatabaseExists(AdoTestDbName);
         }
 
         /// <summary>
@@ -597,7 +544,7 @@ namespace AppStore.IntegrationTests
             var ado = new PostgreSQLRepADO();
             var apps = ado.GetAllApps();
 
-            apps.Should().HaveCountGreaterOrEqualTo(12);
+            apps.Should().HaveCountGreaterOrEqualTo(25);
 
             foreach (var app in apps.Where(a => a.FullName.Contains("Figma") ||
                                                 a.FullName.Contains("Telegram") ||
@@ -606,6 +553,128 @@ namespace AppStore.IntegrationTests
                 app.Description.Should().NotBeNullOrWhiteSpace();
                 app.DescriptionEn.Should().NotBeNullOrWhiteSpace();
             }
+        }
+
+        [Theory]
+        [InlineData(true, true)]
+        [InlineData(true, false)]
+        [InlineData(false, true)]
+        public void AdoRepository_UpgradesOnlyLegacyPricingColumnsWithoutLosingValues(bool legacyPrice, bool legacyDiscount)
+        {
+            using var connection = OpenAdoPricingTestConnection();
+            using var transaction = connection.BeginTransaction();
+            PrepareAdoPricingSchema(transaction, legacyPrice, legacyDiscount);
+
+            using var storage = new NpgsqlCommand("select pg_relation_filenode('apps'::regclass)", connection, transaction);
+            object? upgradedStorage = null;
+            for (var initialization = 0; initialization < 2; initialization++)
+            {
+                InitializeAdoSchema(transaction);
+                var currentStorage = storage.ExecuteScalar();
+                Assert.NotNull(currentStorage);
+                if (initialization == 0) upgradedStorage = currentStorage;
+                else Assert.Equal(upgradedStorage, currentStorage);
+
+                using var types = new NpgsqlCommand("""
+                    select format_type(atttypid, atttypmod)
+                    from pg_attribute
+                    where attrelid = 'apps'::regclass and attname in ('price', 'discount_percent', 'rating')
+                    order by attname
+                    """, connection, transaction);
+                using (var reader = types.ExecuteReader())
+                {
+                    var actual = new List<string>();
+                    while (reader.Read()) actual.Add(reader.GetString(0));
+                    Assert.Equal(new[] { "numeric", "numeric(12,2)", "double precision" }, actual);
+                }
+
+                using var checks = new NpgsqlCommand("""
+                    select count(*) from pg_constraint where conrelid = 'apps'::regclass
+                        and contype = 'c' and convalidated and conname in ('ck_apps_price', 'ck_apps_discount_percent')
+                    """, connection, transaction);
+                Assert.Equal(2L, checks.ExecuteScalar());
+
+                using var values = new NpgsqlCommand("select price, discount_percent from apps order by id", connection, transaction);
+                using var rows = values.ExecuteReader();
+                Assert.True(rows.Read());
+                Assert.Equal(9999999999.99m, rows.GetDecimal(0));
+                Assert.Equal(legacyDiscount ? 12.345678901234567m : 12.345678901234567890123456789m, rows.GetDecimal(1));
+                Assert.True(rows.Read());
+                Assert.Equal(0m, rows.GetDecimal(0));
+                Assert.True(rows.IsDBNull(1));
+                Assert.False(rows.Read());
+            }
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AdoRepository_RejectsInvalidLegacyPricingWithoutPartiallyUpgradingColumns(bool invalidPrice)
+        {
+            using var connection = OpenAdoPricingTestConnection();
+            using var transaction = connection.BeginTransaction();
+            PrepareAdoPricingSchema(transaction, legacyPrice: true, legacyDiscount: true);
+            using var invalid = new NpgsqlCommand(invalidPrice
+                ? "update apps set price = 1.001 where price > 0"
+                : "update apps set discount_percent = 100 where price > 0", connection, transaction);
+            invalid.ExecuteNonQuery();
+            transaction.Save("before_upgrade");
+
+            var failure = Assert.Throws<TargetInvocationException>(() => InitializeAdoSchema(transaction));
+            var error = Assert.IsType<PostgresException>(failure.InnerException);
+            Assert.Equal(PostgresErrorCodes.CheckViolation, error.SqlState);
+            transaction.Rollback("before_upgrade");
+
+            using var original = new NpgsqlCommand("""
+                select pg_typeof(price)::text, pg_typeof(discount_percent)::text, price::text, discount_percent::text
+                from apps where price > 0
+                """, connection, transaction);
+            using var row = original.ExecuteReader();
+            Assert.True(row.Read());
+            Assert.Equal("double precision", row.GetString(0));
+            Assert.Equal("double precision", row.GetString(1));
+            Assert.Equal(invalidPrice ? "1.001" : "9999999999.99", row.GetString(2));
+            Assert.Equal(invalidPrice ? "12.345678901234567" : "100", row.GetString(3));
+        }
+
+        private static NpgsqlConnection OpenAdoPricingTestConnection()
+        {
+            EnsureAdoTestEnvironment();
+            var settings = new NpgsqlConnectionStringBuilder(Settings.Instance.ConnectionString) { Database = AdoTestDbName };
+            var connection = new NpgsqlConnection(settings.ConnectionString);
+            connection.Open();
+            return connection;
+        }
+
+        private static void InitializeAdoSchema(NpgsqlTransaction transaction) =>
+            typeof(PostgreSQLRepADO).GetMethod("InitializeSchema", BindingFlags.NonPublic | BindingFlags.Static)!
+                .Invoke(null, new object?[] { transaction.Connection, transaction });
+
+        private static void PrepareAdoPricingSchema(NpgsqlTransaction transaction, bool legacyPrice, bool legacyDiscount)
+        {
+            void Execute(string sql)
+            {
+                using var command = new NpgsqlCommand(sql, transaction.Connection, transaction);
+                command.ExecuteNonQuery();
+            }
+
+            // Fixtures and schema changes are private to this transaction and roll back together.
+            var schema = $"ado_pricing_{Guid.NewGuid():N}";
+            Execute($"create schema {schema}; set local search_path to {schema};");
+            InitializeAdoSchema(transaction);
+            if (legacyPrice)
+                Execute("alter table apps drop constraint ck_apps_price, alter column price type double precision;");
+            if (legacyDiscount)
+                Execute("alter table apps drop constraint ck_apps_discount_percent, alter column discount_percent type double precision;");
+            Execute($"""
+                insert into apps (id, short_name, full_name, description, rating, rating_count, price, version,
+                                  size_mb, color, is_featured, is_in_stock, download_count, release_date, discount_percent)
+                values ('00000000-0000-0000-0000-000000000001', 'Paid', 'Paid', '', 0, 0, 9999999999.99, '1.0',
+                        1, '#000000', false, true, 0, timestamp '2026-01-01',
+                        {(legacyDiscount ? "12.345678901234567" : "12.345678901234567890123456789")}),
+                       ('00000000-0000-0000-0000-000000000002', 'Free', 'Free', '', 0, 0, 0, '1.0',
+                        1, '#000000', false, true, 0, timestamp '2026-01-01', null);
+                """);
         }
     }
 }

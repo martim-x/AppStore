@@ -19,7 +19,7 @@ namespace AppStore.Core.Data
         string Category { get; set; }
         double Rating { get; set; }
         int RatingCount { get; set; }
-        double Price { get; set; }
+        decimal Price { get; set; }
         string Version { get; set; }
         double SizeMB { get; set; }
         string Country { get; set; }
@@ -29,11 +29,10 @@ namespace AppStore.Core.Data
         bool IsDownloaded { get; set; }
         bool IsInStock { get; set; }
         int DownloadCount { get; set; }
-        double? DiscountPercent { get; set; }
+        decimal? DiscountPercent { get; set; }
         DateTime ReleaseDate { get; set; }
         List<string> Tags { get; set; }
-        double FinalPrice { get; } // вычисляемое
-        string ButtonLabel { get; } // вычисляемое
+        decimal FinalPrice { get; } // вычисляемое
     }
 
     public interface IUser

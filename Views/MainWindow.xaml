@@ -12,6 +12,17 @@
   Style="{DynamicResource AppWindowStyle}"
   WindowStartupLocation="CenterScreen"
 >
+  <Window.Resources>
+    <DataTemplate x:Key="StoreAppRowTemplate">
+      <views:AppRowView
+        DownloadCommand="{Binding DataContext.DownloadCommand,
+                                RelativeSource={RelativeSource AncestorType=Window}}"
+        OpenDetailCommand="{Binding DataContext.OpenDetailCommand,
+                                 RelativeSource={RelativeSource AncestorType=Window}}"
+        RowClicked="AppRow_RowClicked"
+      />
+    </DataTemplate>
+  </Window.Resources>
   <Window.CommandBindings>
     <CommandBinding
       Command="{x:Static cmd:AppCommands.DownloadApp}"
@@ -65,6 +76,13 @@
             />
           </StackPanel>
         </StackPanel>
+        <Border DockPanel.Dock="Top" Margin="16,0,16,12" Padding="10" CornerRadius="8"
+                Background="{DynamicResource SearchBubbleBgBrush}" Visibility="{Binding InstallationStorageUnavailable, Converter={StaticResource BoolToVis}}">
+          <StackPanel>
+            <TextBlock Text="{DynamicResource StoreStorageUnavailable}" Foreground="{DynamicResource TitleTextBrush}" TextWrapping="Wrap" />
+            <Button Margin="0,8,0,0" Content="{DynamicResource StoreRetry}" Style="{DynamicResource GetButtonStyle}" Command="{Binding RefreshCommand}" />
+          </StackPanel>
+        </Border>
         <!-- Search -->
         <Border DockPanel.Dock="Top" Margin="8,0,8,12">
           <Border
@@ -156,59 +174,9 @@
               GroupName="Cat"
               Style="{DynamicResource NavCategoryStyle}"
               Command="{Binding SelectCategoryCommand}"
-              CommandParameter="Create"
-              Content="{DynamicResource CatCreate}"
-            />
-            <RadioButton
-              GroupName="Cat"
-              Style="{DynamicResource NavCategoryStyle}"
-              Command="{Binding SelectCategoryCommand}"
-              CommandParameter="Work"
-              Content="{DynamicResource CatWork}"
-            />
-            <RadioButton
-              GroupName="Cat"
-              Style="{DynamicResource NavCategoryStyle}"
-              Command="{Binding SelectCategoryCommand}"
-              CommandParameter="Play"
-              Content="{DynamicResource CatPlay}"
-            />
-            <RadioButton
-              GroupName="Cat"
-              Style="{DynamicResource NavCategoryStyle}"
-              Command="{Binding SelectCategoryCommand}"
-              CommandParameter="Develop"
-              Content="{DynamicResource CatDevelop}"
-            />
-            <Border Height="1" Background="{DynamicResource SeparatorBrush}" Margin="4,10,4,10" />
-            <RadioButton
-              GroupName="Cat"
-              Style="{DynamicResource NavCategoryStyle}"
-              Command="{Binding SelectCategoryCommand}"
               CommandParameter="Categories"
               Content="{DynamicResource CatCategories}"
             />
-            <ItemsControl
-              ItemsSource="{Binding AllTags}"
-              Visibility="{Binding IsCategoryGridOpen, Converter={StaticResource BoolToVis}}"
-              Margin="8,0,0,0"
-            >
-              <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                  <RadioButton
-                    GroupName="CatTag"
-                    Style="{DynamicResource NavCategoryStyle}"
-                    Padding="10,7"
-                    FontSize="13"
-                    Command="{Binding DataContext.SelectTagCommand,
-                                             RelativeSource={RelativeSource AncestorType=Window}}"
-                    CommandParameter="{Binding}"
-                    Content="{Binding}"
-                  />
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <Border Height="1" Background="{DynamicResource SeparatorBrush}" Margin="4,10,4,10" />
             <RadioButton
               GroupName="Cat"
               Style="{DynamicResource NavCategoryStyle}"
@@ -224,7 +192,6 @@
           DockPanel.Dock="Bottom"
           Margin="12,0,12,12"
           Style="{DynamicResource IconButtonStyle}"
-          Padding="12,10"
           HorizontalContentAlignment="Left"
           Click="OnProfileClick"
         >
@@ -340,72 +307,23 @@
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="Auto" />
           </Grid.ColumnDefinitions>
           <TextBlock
             Grid.Column="0"
             VerticalAlignment="Center"
             Text="{Binding SelectedCategoryLabel}"
-            FontSize="20"
-            FontWeight="Bold"
-            Foreground="{DynamicResource TitleTextBrush}"
+            Style="{DynamicResource LargeHeadingStyle}"
           />
-          <!-- UNDO -->
-          <Button
-            Grid.Column="1"
-            Style="{DynamicResource IconButtonStyle}"
-            Width="36"
-            Height="36"
-            Margin="0,0,8,0"
-            Padding="0"
-            Command="{Binding UndoCommand}"
-            ToolTip="Undo"
-          >
-            <TextBlock
-              Text="←"
-              FontSize="16"
-              FontWeight="SemiBold"
-              Foreground="{DynamicResource TitleTextBrush}"
-              HorizontalAlignment="Center"
-              VerticalAlignment="Center"
-            />
-          </Button>
-          <!-- REDO -->
-          <Button
-            Grid.Column="2"
-            Style="{DynamicResource IconButtonStyle}"
-            Width="36"
-            Height="36"
-            Margin="0,0,10,0"
-            Padding="0"
-            Command="{Binding RedoCommand}"
-            ToolTip="Redo"
-          >
-            <TextBlock
-              Text="→"
-              FontSize="16"
-              FontWeight="SemiBold"
-              Foreground="{DynamicResource TitleTextBrush}"
-              HorizontalAlignment="Center"
-              VerticalAlignment="Center"
-            />
-          </Button>
           <!-- FILTERS -->
           <Button
-            Grid.Column="3"
+            Grid.Column="1"
             Style="{DynamicResource GetButtonStyle}"
             Margin="0,0,10,0"
-            Padding="14,6"
+            MinHeight="0"
+            Visibility="{Binding IsCatalogListVisible, Converter={StaticResource BoolToVis}}"
             Click="OnFilterClick"
           >
             <StackPanel Orientation="Horizontal">
-              <TextBlock
-                Text="⇅"
-                FontSize="14"
-                Margin="0,0,5,0"
-                Foreground="{DynamicResource GetBtnTextBrush}"
-              />
               <TextBlock
                 Text="{DynamicResource Filters}"
                 Foreground="{DynamicResource GetBtnTextBrush}"
@@ -416,12 +334,23 @@
           </Button>
           <!-- ADD APP -->
           <Button
-            Grid.Column="4"
-            Style="{DynamicResource PrimaryButtonStyle}"
-            Padding="14,6"
+            Grid.Column="2"
             Click="OnAddAppClick"
-            Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}"
           >
+            <Button.Style>
+              <Style TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">
+                <Setter Property="Visibility" Value="Collapsed" />
+                <Style.Triggers>
+                  <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                      <Condition Binding="{Binding IsAdmin}" Value="True" />
+                      <Condition Binding="{Binding IsCatalogListVisible}" Value="True" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="Visibility" Value="Visible" />
+                  </MultiDataTrigger>
+                </Style.Triggers>
+              </Style>
+            </Button.Style>
             <TextBlock Text="{DynamicResource AddApp}" FontSize="14" />
           </Button>
         </Grid>
@@ -431,7 +360,7 @@
         Grid.Row="2"
         VerticalScrollBarVisibility="Auto"
         HorizontalScrollBarVisibility="Disabled"
-        Visibility="{Binding IsCategoriesViewOpen, Converter={StaticResource InverseBoolToVis}}"
+        Visibility="{Binding IsCatalogListVisible, Converter={StaticResource BoolToVis}}"
       >
         <StackPanel>
           <Grid Margin="20,14,20,4">
@@ -442,44 +371,34 @@
             <TextBlock
               Grid.Column="0"
               Text="{DynamicResource TopApps}"
-              FontSize="17"
-              FontWeight="Bold"
-              Foreground="{DynamicResource TitleTextBrush}"
+              VerticalAlignment="Center"
+              Style="{DynamicResource MediumHeadingStyle}"
             />
-            <Button
-              Grid.Column="1"
-              Style="{DynamicResource IconButtonStyle}"
-              Padding="0"
-              Background="Transparent"
-              Command="{Binding ToggleSeeAllCommand}"
-            >
-              <TextBlock
-                Text="{DynamicResource SeeAll}"
-                Padding="8,2"
-                FontSize="13"
-                Foreground="{DynamicResource SeeAllBrush}"
-              />
+            <Button Grid.Column="1" Command="{Binding ShowMoreCommand}" Content="{DynamicResource SeeAll}">
+              <Button.Style>
+                <Style TargetType="Button" BasedOn="{StaticResource TertiaryButtonStyle}">
+                  <!-- Hidden preserves the measured header geometry. -->
+                  <Setter Property="Visibility" Value="Hidden" />
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding HasMoreApps}" Value="True">
+                      <Setter Property="Visibility" Value="Visible" />
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </Button.Style>
             </Button>
           </Grid>
-          <ItemsControl ItemsSource="{Binding Apps}" Margin="0,0,0,20">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate>
-                <views:AppRowView
-                  DownloadCommand="{Binding DataContext.DownloadCommand,
-                                          RelativeSource={RelativeSource AncestorType=Window}}"
-                  OpenDetailCommand="{Binding DataContext.OpenDetailCommand,
-                                           RelativeSource={RelativeSource AncestorType=Window}}"
-                  RowClicked="AppRow_RowClicked"
-                />
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
+          <ItemsControl ItemsSource="{Binding Apps}" ItemTemplate="{StaticResource StoreAppRowTemplate}" Margin="0,0,0,20" />
           <StackPanel
             Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}"
             HorizontalAlignment="Center"
             Margin="0,60"
           >
             <TextBlock
+              Text="{DynamicResource LibraryError}" Visibility="{Binding LoadFailed, Converter={StaticResource BoolToVis}}"
+              Foreground="{DynamicResource SecondaryTextBrush}" />
+            <TextBlock
+              Visibility="{Binding LoadFailed, Converter={StaticResource InverseBoolToVis}}"
               Text="{DynamicResource NoAppsFound}"
               FontSize="16"
               FontWeight="SemiBold"
@@ -488,11 +407,31 @@
               Margin="0,0,0,6"
             />
             <TextBlock
-              Text="{DynamicResource NoAppsHint}"
+              Text="{DynamicResource NoAppsHint}" Visibility="{Binding LoadFailed, Converter={StaticResource InverseBoolToVis}}"
               Foreground="{DynamicResource DescriptionTextBrush}"
               HorizontalAlignment="Center"
             />
           </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+      <!-- Library: each owned app belongs to exactly one section. -->
+      <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                    Visibility="{Binding IsLibraryViewOpen, Converter={StaticResource BoolToVis}}">
+        <StackPanel>
+          <TextBlock Text="{DynamicResource LibraryError}" Foreground="{DynamicResource SecondaryTextBrush}"
+                     Margin="20,14" Visibility="{Binding LoadFailed, Converter={StaticResource BoolToVis}}" />
+          <ItemsControl ItemsSource="{Binding LibrarySections}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <StackPanel Margin="0,0,0,20">
+                  <TextBlock Text="{Binding Title}" Style="{DynamicResource MediumHeadingStyle}" Margin="20,14,20,4" />
+                  <ItemsControl ItemsSource="{Binding Apps}" ItemTemplate="{StaticResource StoreAppRowTemplate}" />
+                  <TextBlock Text="{DynamicResource LibraryEmptySection}" Style="{DynamicResource CaptionStyle}"
+                             Margin="20,10,20,16" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
         </StackPanel>
       </ScrollViewer>
       <!-- CATEGORIES SCREEN: плитки категорий без поиска -->
@@ -506,9 +445,7 @@
         <StackPanel>
           <TextBlock
             Text="{DynamicResource CategoriesTitle}"
-            FontSize="17"
-            FontWeight="Bold"
-            Foreground="{DynamicResource TitleTextBrush}"
+            Style="{DynamicResource MediumHeadingStyle}"
             Margin="0,0,0,14"
           />
           <ItemsControl ItemsSource="{Binding CategoriesView}">
@@ -526,46 +463,78 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate>
-                <Border
-                  Background="{DynamicResource InfoCardBgBrush}"
-                  CornerRadius="10"
-                  Margin="0,0,12,12"
-                  Padding="16,12"
-                  MinWidth="220"
-                  HorizontalAlignment="Stretch"
-                  Cursor="Hand"
-                  MouseLeftButtonUp="OnCategoryTileClick"
-                >
+                <Border Background="{DynamicResource InfoCardBgBrush}" CornerRadius="10"
+                        Margin="0,0,12,12" Padding="16,12" MinWidth="280" HorizontalAlignment="Stretch">
                   <Grid>
                     <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="*" />
                       <ColumnDefinition Width="Auto" />
+                      <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                      <TextBlock
-                        Text="{Binding LocalizedName}"
-                        FontSize="14"
-                        FontWeight="SemiBold"
-                        Foreground="{DynamicResource TitleTextBrush}"
-                        TextTrimming="CharacterEllipsis"
-                      />
-                      <TextBlock
-                        FontSize="11"
-                        Foreground="{DynamicResource SecondaryTextBrush}"
-                        Margin="0,2,0,0"
-                      >
+                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0" MaxWidth="220">
+                      <TextBlock Text="{Binding LocalizedName}" Style="{DynamicResource SmallHeadingStyle}"
+                                 TextTrimming="CharacterEllipsis" ToolTip="{Binding LocalizedName}" />
+                      <TextBlock FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,2,0,8">
                         <Run Text="{Binding Count, Mode=OneWay}" />
                         <Run Text="{DynamicResource AppsSuffix}" />
                       </TextBlock>
+                      <Button Content="{DynamicResource ViewCategory}" Style="{DynamicResource PrimaryButtonStyle}"
+                              Padding="12,6" HorizontalAlignment="Left"
+                              Command="{Binding DataContext.SelectCategoryCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                              CommandParameter="{Binding Name}" />
                     </StackPanel>
-                    <TextBlock
-                      Grid.Column="1"
-                      Text="→"
-                      FontSize="14"
-                      Foreground="{DynamicResource ArrowBrush}"
-                      VerticalAlignment="Center"
-                      Margin="10,0,0,0"
-                    />
+                    <Grid Grid.Column="1" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
+                      <Border Background="{DynamicResource GetBtnBgBrush}" CornerRadius="10">
+                        <Border.Style>
+                          <Style TargetType="Border">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                              <DataTrigger Binding="{Binding Count}" Value="0">
+                                <Setter Property="Visibility" Value="Visible" />
+                              </DataTrigger>
+                            </Style.Triggers>
+                          </Style>
+                        </Border.Style>
+                        <TextBlock Text="{DynamicResource EmptyCategory}" Style="{DynamicResource CaptionStyle}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                      </Border>
+                      <Viewbox Stretch="Uniform" StretchDirection="DownOnly" MaxWidth="120" MaxHeight="70"
+                               HorizontalAlignment="Center" VerticalAlignment="Center">
+                      <ItemsControl ItemsSource="{Binding PreviewApps}" AlternationCount="3"
+                                    VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemContainerStyle>
+                          <Style TargetType="ContentPresenter">
+                            <Setter Property="Margin" Value="0,4,0,0" />
+                            <Setter Property="Panel.ZIndex" Value="0" />
+                            <Style.Triggers>
+                              <Trigger Property="ItemsControl.AlternationIndex" Value="1">
+                                <Setter Property="Margin" Value="-24,0,0,8" />
+                                <Setter Property="Panel.ZIndex" Value="1" />
+                              </Trigger>
+                              <Trigger Property="ItemsControl.AlternationIndex" Value="2">
+                                <Setter Property="Margin" Value="-24,8,0,0" />
+                                <Setter Property="Panel.ZIndex" Value="2" />
+                              </Trigger>
+                            </Style.Triggers>
+                          </Style>
+                        </ItemsControl.ItemContainerStyle>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate>
+                            <Border Width="56" Height="56" CornerRadius="9" BorderThickness="1"
+                                    BorderBrush="{DynamicResource PopupBgBrush}"
+                                    Background="{Binding Color, Converter={StaticResource ColorBrush}}"
+                                    ToolTip="{Binding FullName}">
+                              <TextBlock Text="{Binding ShortName}" FontSize="10" FontWeight="Bold" Foreground="White"
+                                         Margin="4,0" TextTrimming="CharacterEllipsis"
+                                         HorizontalAlignment="Stretch" TextAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      </Viewbox>
+                    </Grid>
                   </Grid>
                 </Border>
               </DataTemplate>
@@ -604,20 +573,13 @@
             Margin="0,0,0,8"
           />
           <!-- Сортировка -->
-          <Grid Margin="0,0,0,8">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="Auto" />
-              <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
+          <StackPanel Margin="0,0,0,8">
             <TextBlock
               Text="{DynamicResource SortBy}"
-              FontSize="12"
-              Foreground="{DynamicResource SecondaryTextBrush}"
-              VerticalAlignment="Center"
-              Margin="0,0,10,0"
+              Style="{DynamicResource CaptionStyle}"
+              Margin="0,0,0,4"
             />
             <ComboBox
-              Grid.Column="1"
               FontSize="13"
               Padding="8,0"
               MinHeight="36"
@@ -636,7 +598,7 @@
               <ComboBoxItem Content="{DynamicResource SortNewest}" Tag="newest" />
               <ComboBoxItem Content="{DynamicResource SortName}" Tag="name" />
             </ComboBox>
-          </Grid>
+          </StackPanel>
           <!-- Минимальный рейтинг -->
           <Grid Margin="0,0,0,8">
             <Grid.ColumnDefinitions>
@@ -668,13 +630,18 @@
               <ColumnDefinition Width="Auto" />
               <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <TextBlock
-              Text="{Binding MaxPrice, StringFormat=Max: ${0:F0}}"
-              Foreground="{DynamicResource TitleTextBrush}"
-              FontSize="12"
-              VerticalAlignment="Center"
-              Margin="0,0,10,0"
-            />
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
+              <TextBlock Text="{DynamicResource MaximumPriceLabel}" Foreground="{DynamicResource TitleTextBrush}"
+                         FontSize="12" Margin="0,0,4,0" />
+              <TextBlock Foreground="{DynamicResource TitleTextBrush}" FontSize="12">
+                <TextBlock.Text>
+                  <MultiBinding Converter="{StaticResource PriceConv}" ConverterParameter="IncludeZero">
+                    <Binding Path="MaxPrice" />
+                    <Binding Path="CurrentLanguage" />
+                  </MultiBinding>
+                </TextBlock.Text>
+              </TextBlock>
+            </StackPanel>
             <Slider
               Grid.Column="1"
               Style="{DynamicResource DarkSliderStyle}"
@@ -701,7 +668,7 @@
             <Button
               Grid.Column="2"
               Style="{DynamicResource GetButtonStyle}"
-              MinHeight="36"
+              MinHeight="0"
               Click="OnResetFilters"
             >
               <TextBlock

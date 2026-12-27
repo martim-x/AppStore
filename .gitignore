@@ -33,6 +33,7 @@ coverage/
 
 # NuGet
 packages/
+!AppStore.Core/Services/Packages/
 
 # LibreOffice lock files
 ~$*
@@ -42,3 +43,6 @@ packages/
 .\$*.drawio.bkp
 __pycache__/
 *.pyc
+
+# Optional local demo archive: never distribute a third-party program in Git.
+/Resources/DemoPackages/Sublime Text.zip

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Npgsql;
+using NpgsqlTypes;
 
 namespace AppStore.Core.Data
 {
@@ -20,7 +21,7 @@ namespace AppStore.Core.Data
             EnsureSeeded();
         }
 
-        public void SetCurrentUser(Guid? userId)
+        public override void SetCurrentUser(Guid? userId)
         {
             _userId = userId ?? Guid.Empty;
         }
@@ -699,7 +700,13 @@ namespace AppStore.Core.Data
         {
             using var connection = new NpgsqlConnection(_connectionString);
             connection.Open();
+            using var transaction = connection.BeginTransaction();
+            InitializeSchema(connection, transaction);
+            transaction.Commit();
+        }
 
+        private static void InitializeSchema(NpgsqlConnection connection, NpgsqlTransaction transaction)
+        {
             const string sql = """
                 create table if not exists countries
                 (
@@ -747,16 +754,18 @@ namespace AppStore.Core.Data
                     age_rating_id uuid null references age_ratings(id),
                     rating double precision not null,
                     rating_count integer not null,
-                    price double precision not null,
+                    price numeric(12,2) not null,
                     version text not null,
                     size_mb double precision not null,
                     color text not null,
                     is_featured boolean not null,
                     is_in_stock boolean not null,
                     download_count integer not null,
-                    discount_percent double precision null,
+                    discount_percent numeric null,
                     release_date timestamp without time zone not null,
-                    logo bytea null
+                    logo bytea null,
+                    constraint ck_apps_price check (price >= 0 and price <> 'NaN'::numeric),
+                    constraint ck_apps_discount_percent check (discount_percent between 0 and 99)
                 );
 
                 create table if not exists app_tags
@@ -769,6 +778,61 @@ namespace AppStore.Core.Data
                 -- Старые БД (до этой версии): колонка английского описания.
                 alter table apps
                     add column if not exists description_en text null;
+
+                -- ALTER TABLE above holds the apps lock through the type check and upgrade.
+                do $pricing$
+                declare
+                    apps_table regclass := 'apps'::regclass;
+                    upgrade_price boolean;
+                    upgrade_discount boolean;
+                begin
+                    select coalesce(bool_or(attname = 'price'), false),
+                           coalesce(bool_or(attname = 'discount_percent'), false)
+                    into upgrade_price, upgrade_discount
+                    from pg_attribute
+                    where attrelid = apps_table and not attisdropped
+                      and attname in ('price', 'discount_percent')
+                      and atttypid = 'double precision'::regtype;
+
+                    if not (upgrade_price or upgrade_discount) then
+                        return;
+                    end if;
+
+                    -- Preserve the float's round-trippable decimal representation; reject lossy changes.
+                    perform set_config('extra_float_digits', '3', true);
+                    if upgrade_price and exists (
+                        select 1 from apps
+                        where price::text::numeric not between 0 and 9999999999.99
+                           or price::text::numeric <> round(price::text::numeric, 2)
+                    ) then
+                        raise exception 'Cannot upgrade apps.price: expected finite cents in [0, 9999999999.99]'
+                            using errcode = 'check_violation';
+                    end if;
+                    if upgrade_discount and exists (
+                        select 1 from apps
+                        where discount_percent::text::numeric not between 0 and 99
+                           or discount_percent::text::numeric <> trunc(discount_percent::text::numeric, 28)
+                    ) then
+                        raise exception 'Cannot upgrade apps.discount_percent: expected null or values in [0, 99] representable as decimal'
+                            using errcode = 'check_violation';
+                    end if;
+
+                    execute 'alter table apps ' || concat_ws(', ',
+                        case when upgrade_price then 'alter column price type numeric(12,2) using price::text::numeric' end,
+                        case when upgrade_discount then 'alter column discount_percent type numeric using discount_percent::text::numeric' end);
+
+                    if upgrade_price and not exists (
+                        select 1 from pg_constraint where conrelid = apps_table and conname = 'ck_apps_price'
+                    ) then
+                        alter table apps add constraint ck_apps_price check (price >= 0 and price <> 'NaN'::numeric);
+                    end if;
+                    if upgrade_discount and not exists (
+                        select 1 from pg_constraint where conrelid = apps_table and conname = 'ck_apps_discount_percent'
+                    ) then
+                        alter table apps add constraint ck_apps_discount_percent check (discount_percent between 0 and 99);
+                    end if;
+                end;
+                $pricing$;
 
                 create table if not exists users
                 (
@@ -819,7 +883,7 @@ namespace AppStore.Core.Data
                 );
                 """;
 
-            using var command = new NpgsqlCommand(sql, connection);
+            using var command = new NpgsqlCommand(sql, connection, transaction);
             command.ExecuteNonQuery();
         }
 
@@ -964,7 +1028,7 @@ namespace AppStore.Core.Data
                 Category = reader.GetString(6),
                 Rating = reader.GetDouble(7),
                 RatingCount = reader.GetInt32(8),
-                Price = reader.GetDouble(9),
+                Price = reader.GetDecimal(9),
                 Version = reader.GetString(10),
                 SizeMB = reader.GetDouble(11),
                 Country = reader.GetString(12),
@@ -973,7 +1037,7 @@ namespace AppStore.Core.Data
                 IsFeatured = reader.GetBoolean(15),
                 IsInStock = reader.GetBoolean(16),
                 DownloadCount = reader.GetInt32(17),
-                DiscountPercent = reader.IsDBNull(18) ? null : reader.GetDouble(18),
+                DiscountPercent = reader.IsDBNull(18) ? null : reader.GetDecimal(18),
                 ReleaseDate = reader.GetDateTime(19),
                 Tags = ParseTags(reader.GetString(20)),
             };
@@ -1025,7 +1089,8 @@ namespace AppStore.Core.Data
             if (!string.IsNullOrWhiteSpace(app.Country) && app.DeveloperId is Guid developerId)
             {
                 var iso = app.Country.Trim().ToUpperInvariant();
-                var countryId = ResolveRef(connection, tx, "countries", "iso_code", iso, iso);
+                var countryId = ResolveRef(connection, tx, "countries", "iso_code", iso, iso)
+                    ?? throw new InvalidOperationException("Country lookup returned no ID.");
 
                 using var setCountry = new NpgsqlCommand(
                     "update developers set country_id = @cid where id = @did and country_id is null",
@@ -1145,7 +1210,7 @@ namespace AppStore.Core.Data
             command.Parameters.AddWithValue("country_id", (object?)app.CountryId ?? DBNull.Value);
             command.Parameters.AddWithValue("rating", app.Rating);
             command.Parameters.AddWithValue("rating_count", app.RatingCount);
-            command.Parameters.AddWithValue("price", app.Price);
+            command.Parameters.AddWithValue("price", NpgsqlDbType.Numeric, app.Price);
             command.Parameters.AddWithValue("version", app.Version);
             command.Parameters.AddWithValue("size_mb", app.SizeMB);
 
@@ -1156,7 +1221,8 @@ namespace AppStore.Core.Data
             command.Parameters.AddWithValue("download_count", app.DownloadCount);
             command.Parameters.AddWithValue(
                 "discount_percent",
-                app.DiscountPercent.HasValue ? app.DiscountPercent.Value : DBNull.Value
+                NpgsqlDbType.Numeric,
+                (object?)app.DiscountPercent ?? DBNull.Value
             );
             command.Parameters.AddWithValue("release_date", app.ReleaseDate);
         }

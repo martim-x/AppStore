@@ -9,6 +9,9 @@ namespace AppStore.Core.Data
     /// </summary>
     public interface IRepository
     {
+        /// <summary>Bind repository operations to the authenticated session; null signs out.</summary>
+        void SetCurrentUser(Guid? userId);
+
         /// <summary>Получить все приложения.</summary>
         List<App> GetAllApps();
 

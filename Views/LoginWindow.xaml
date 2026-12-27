@@ -8,7 +8,7 @@
   Width="380"
   SizeToContent="Height"
   WindowStartupLocation="CenterScreen"
-  ResizeMode="CanResize"
+  ResizeMode="NoResize"
 >
   <Border CornerRadius="16" Background="{DynamicResource WindowBgBrush}">
     <Border.Effect>
@@ -41,9 +41,7 @@
         </Border>
         <TextBlock
           Text="App Store"
-          FontSize="20"
-          FontWeight="Bold"
-          Foreground="{DynamicResource TitleTextBrush}"
+          Style="{DynamicResource MediumHeadingStyle}"
           HorizontalAlignment="Center"
         />
         <TextBlock
@@ -77,32 +75,13 @@
         Style="{DynamicResource CaptionStyle}"
         Margin="0,0,0,4"
       />
-      <Border
-        x:Name="LoginFieldBorder"
-        Background="{DynamicResource InfoCardBgBrush}"
-        CornerRadius="10"
-        BorderThickness="1.5"
-        BorderBrush="{DynamicResource DividerBrush}"
-        Height="36"
-        Margin="0,0,0,14"
-      >
+      <Border x:Name="LoginFieldBorder" Style="{StaticResource AuthFieldFrameStyle}">
         <TextBox
           x:Name="LoginBox"
-          Background="Transparent"
-          BorderThickness="0"
-          FontSize="14"
-          Foreground="{DynamicResource TitleTextBrush}"
-          Padding="8,4"
-          CaretBrush="{DynamicResource AccentBlueBrush}"
+          Style="{StaticResource AuthTextBoxStyle}"
           GotFocus="OnFieldFocus"
           KeyDown="OnKeyDown"
-        >
-          <TextBox.Template>
-            <ControlTemplate TargetType="TextBox">
-              <ScrollViewer x:Name="PART_ContentHost" Focusable="False" />
-            </ControlTemplate>
-          </TextBox.Template>
-        </TextBox>
+        />
       </Border>
       <!-- Password field -->
       <TextBlock
@@ -110,32 +89,13 @@
         Style="{DynamicResource CaptionStyle}"
         Margin="0,0,0,4"
       />
-      <Border
-        x:Name="PassFieldBorder"
-        Background="{DynamicResource InfoCardBgBrush}"
-        CornerRadius="10"
-        BorderThickness="1.5"
-        BorderBrush="{DynamicResource DividerBrush}"
-        Height="36"
-        Margin="0,0,0,14"
-      >
+      <Border x:Name="PassFieldBorder" Style="{StaticResource AuthFieldFrameStyle}">
         <PasswordBox
           x:Name="PassBox"
-          Background="Transparent"
-          BorderThickness="0"
-          FontSize="14"
-          Foreground="{DynamicResource TitleTextBrush}"
-          Padding="8,4"
-          CaretBrush="{DynamicResource AccentBlueBrush}"
+          Style="{StaticResource AuthPasswordBoxStyle}"
           GotFocus="OnFieldFocus"
           KeyDown="OnKeyDown"
-        >
-          <PasswordBox.Template>
-            <ControlTemplate TargetType="PasswordBox">
-              <ScrollViewer x:Name="PART_ContentHost" Focusable="False" />
-            </ControlTemplate>
-          </PasswordBox.Template>
-        </PasswordBox>
+        />
       </Border>
       <!-- Confirm password (только режим регистрации) -->
       <StackPanel x:Name="ConfirmPanel" Visibility="Collapsed">
@@ -144,32 +104,13 @@
           Style="{DynamicResource CaptionStyle}"
           Margin="0,0,0,4"
         />
-        <Border
-          x:Name="ConfirmFieldBorder"
-          Background="{DynamicResource InfoCardBgBrush}"
-          CornerRadius="10"
-          BorderThickness="1.5"
-          BorderBrush="{DynamicResource DividerBrush}"
-          Height="36"
-          Margin="0,0,0,14"
-        >
+        <Border x:Name="ConfirmFieldBorder" Style="{StaticResource AuthFieldFrameStyle}">
           <PasswordBox
             x:Name="ConfirmBox"
-            Background="Transparent"
-            BorderThickness="0"
-            FontSize="14"
-            Foreground="{DynamicResource TitleTextBrush}"
-            Padding="8,4"
-            CaretBrush="{DynamicResource AccentBlueBrush}"
+            Style="{StaticResource AuthPasswordBoxStyle}"
             GotFocus="OnFieldFocus"
             KeyDown="OnKeyDown"
-          >
-            <PasswordBox.Template>
-              <ControlTemplate TargetType="PasswordBox">
-                <ScrollViewer x:Name="PART_ContentHost" Focusable="False" />
-              </ControlTemplate>
-            </PasswordBox.Template>
-          </PasswordBox>
+          />
         </Border>
       </StackPanel>
       <!-- Sign in button -->

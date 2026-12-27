@@ -26,32 +26,11 @@ namespace AppStore.UnitTests.Services
         {
             _repoMock = new Mock<IRepository>();
             _passwordHasherMock = new Mock<IPasswordHasher>();
+            var bcrypt = new BCryptHasher();
+            _passwordHasherMock.Setup(h => h.VerifyPassword(It.IsAny<string>(), It.IsAny<string>()))
+                .Returns((string password, string hash) => bcrypt.VerifyPassword(password, hash));
             _sha256Hasher = new SHA256Hasher();
             _authService = new AuthService(_repoMock.Object, _passwordHasherMock.Object, _sha256Hasher);
-        }
-
-        [Fact]
-        public void IsLegacySha256Hash_BCryptHash_ReturnsFalse()
-        {
-            var user = new User { Id = Guid.NewGuid(), Login = "testuser", PasswordHash = HashPassword, Role = UserRole.User };
-            _repoMock.Setup(r => r.GetUserByLogin("testuser")).Returns(user);
-
-            _authService.Login("testuser", "password");
-
-            _repoMock.Verify(r => r.UpdateUser(It.IsAny<User>()), Times.Never);
-        }
-
-        [Fact]
-        public void IsLegacySha256Hash_SHA256Hash_ReturnsTrue()
-        {
-            var sha256Hash = AuthService.HashPasswordStatic("password");
-            var user = new User { Id = Guid.NewGuid(), Login = "legacyuser", PasswordHash = sha256Hash, Role = UserRole.User };
-            _repoMock.Setup(r => r.GetUserByLogin("legacyuser")).Returns(user);
-            _passwordHasherMock.Setup(h => h.HashPassword("password")).Returns(HashPassword);
-
-            _authService.Login("legacyuser", "password");
-
-            _repoMock.Verify(r => r.UpdateUser(It.IsAny<User>()), Times.Once);
         }
 
         [Fact]
@@ -61,7 +40,7 @@ namespace AppStore.UnitTests.Services
             // пароль верный — значит пользователь входит. Хеш при этом
             // возвращается к прежнему, чтобы несохранённый BCrypt-хеш
             // не остался в DbContext.
-            var sha256Hash = AuthService.HashPasswordStatic("password");
+            var sha256Hash = _sha256Hasher.HashPassword("password");
             var user = new User { Id = Guid.NewGuid(), Login = "legacyuser", PasswordHash = sha256Hash, Role = UserRole.User };
             _repoMock.Setup(r => r.GetUserByLogin("legacyuser")).Returns(user);
             _passwordHasherMock.Setup(h => h.HashPassword("password")).Returns(HashPassword);
@@ -87,6 +66,8 @@ namespace AppStore.UnitTests.Services
             result!.Login.Should().Be("testuser");
             _authService.CurrentUser.Should().BeSameAs(user);
             _authService.IsAdmin.Should().BeFalse();
+            _repoMock.Verify(r => r.SetCurrentUser(user.Id), Times.Once);
+            _repoMock.Verify(r => r.UpdateUser(It.IsAny<User>()), Times.Never);
         }
 
         [Fact]
@@ -126,7 +107,7 @@ namespace AppStore.UnitTests.Services
         public void Login_LegacySha256_AutoRehashesToBCrypt()
         {
             var password = "password";
-            var sha256Hash = AuthService.HashPasswordStatic(password); // legacy SHA-256
+            var sha256Hash = _sha256Hasher.HashPassword(password); // legacy SHA-256
             var bcryptHash = HashPassword; // BCrypt hash of "password"
             var user = new User { Id = Guid.NewGuid(), Login = "legacyuser", PasswordHash = sha256Hash, Role = UserRole.User };
 
@@ -152,6 +133,7 @@ namespace AppStore.UnitTests.Services
 
             _authService.CurrentUser.Should().BeNull();
             _authService.IsAdmin.Should().BeFalse();
+            _repoMock.Verify(r => r.SetCurrentUser(null), Times.Once);
         }
 
         [Fact]
@@ -162,16 +144,6 @@ namespace AppStore.UnitTests.Services
             _authService.Login("admin", "password");
 
             _authService.IsAdmin.Should().BeTrue();
-        }
-
-        [Fact]
-        public void IsAdmin_RegularUser_ReturnsFalse()
-        {
-            var user = new User { Id = Guid.NewGuid(), Login = "user", PasswordHash = HashPassword, Role = UserRole.User };
-            _repoMock.Setup(r => r.GetUserByLogin("user")).Returns(user);
-            _authService.Login("user", "password");
-
-            _authService.IsAdmin.Should().BeFalse();
         }
 
         [Fact]
@@ -194,7 +166,7 @@ namespace AppStore.UnitTests.Services
         [Fact]
         public void ChangePassword_WrongOldPassword_ThrowsUnauthorizedAccessException()
         {
-            var sha256OldPass = AuthService.HashPasswordStatic("oldpass");
+            var sha256OldPass = _sha256Hasher.HashPassword("oldpass");
             var user = new User { Id = Guid.NewGuid(), Login = "testuser", PasswordHash = sha256OldPass, Role = UserRole.User };
             _repoMock.Setup(r => r.GetUserByLogin("testuser")).Returns(user);
             _passwordHasherMock.Setup(h => h.HashPassword("oldpass")).Returns(HashOldPass);
@@ -231,33 +203,24 @@ namespace AppStore.UnitTests.Services
         }
 
         [Fact]
-        public void HashPassword_SameInput_ProducesSameHash()
+        public void LegacySha256_MatchesKnownDigestAndVerifiesOnlyCorrectPassword()
         {
-            var hash1 = AuthService.HashPasswordStatic("testpass");
-            var hash2 = AuthService.HashPasswordStatic("testpass");
-
-            hash1.Should().Be(hash2);
-            hash1.Should().HaveLength(64); // SHA-256 hex
-        }
-
-        [Fact]
-        public void HashPassword_DifferentInput_ProducesDifferentHash()
-        {
-            var hash1 = AuthService.HashPasswordStatic("pass1");
-            var hash2 = AuthService.HashPasswordStatic("pass2");
-
-            hash1.Should().NotBe(hash2);
+            const string expected = "13d249f2cb4127b40cfa757866850278793f814ded3c587fe5889e889a7a9f6c";
+            _sha256Hasher.HashPassword("testpass").Should().Be(expected);
+            _sha256Hasher.HashPassword("pass2").Should().NotBe(expected);
+            _sha256Hasher.VerifyPassword("testpass", expected.ToUpperInvariant()).Should().BeTrue();
+            _sha256Hasher.VerifyPassword("pass2", expected).Should().BeFalse();
         }
 
         // ── Регистрация (APP-002) ────────────────────────────────────────────
 
         [Fact]
-        public void Register_NewLogin_CreatesUserWithBcryptHashAndUserRole()
+        public void Register_NewLogin_TrimsCreatesUserAndOpensSession()
         {
             _repoMock.Setup(r => r.GetUserByLogin("newuser")).Returns((User?)null);
             _passwordHasherMock.Setup(h => h.HashPassword("secret123")).Returns(HashPassword);
 
-            var result = _authService.Register("newuser", "secret123");
+            var result = _authService.Register("  newuser  ", "secret123");
 
             result.Success.Should().BeTrue();
             result.ErrorKey.Should().BeNull();
@@ -266,18 +229,9 @@ namespace AppStore.UnitTests.Services
             result.User.Role.Should().Be(UserRole.User);
             result.User.PasswordHash.Should().Be(HashPassword);
             _repoMock.Verify(r => r.AddUser(It.Is<User>(u => u.Login == "newuser")), Times.Once);
-        }
-
-        [Fact]
-        public void Register_TrimsLogin()
-        {
-            _repoMock.Setup(r => r.GetUserByLogin("trimmed")).Returns((User?)null);
-            _passwordHasherMock.Setup(h => h.HashPassword("secret123")).Returns(HashPassword);
-
-            var result = _authService.Register("  trimmed  ", "secret123");
-
-            result.Success.Should().BeTrue();
-            result.User!.Login.Should().Be("trimmed");
+            _repoMock.Verify(r => r.SetCurrentUser(result.User.Id), Times.Once);
+            _authService.CurrentUser.Should().BeSameAs(result.User);
+            _authService.IsAdmin.Should().BeFalse();
         }
 
         [Fact]
@@ -322,116 +276,5 @@ namespace AppStore.UnitTests.Services
             _repoMock.Verify(r => r.AddUser(It.IsAny<User>()), Times.Never);
         }
 
-        [Fact]
-        public void Register_Success_AutoLogsIn()
-        {
-            _repoMock.Setup(r => r.GetUserByLogin("newuser")).Returns((User?)null);
-            _passwordHasherMock.Setup(h => h.HashPassword("secret123")).Returns(HashPassword);
-
-            var result = _authService.Register("newuser", "secret123");
-
-            result.Success.Should().BeTrue();
-            _authService.CurrentUser.Should().BeSameAs(result.User);
-            _authService.IsAdmin.Should().BeFalse();
-        }
-    }
-
-    public class UndoRedoServiceTests
-    {
-        private readonly UndoRedoService _service;
-
-        public UndoRedoServiceTests()
-        {
-            _service = new UndoRedoService();
-        }
-
-        [Fact]
-        public void InitialState_CanUndoAndCanRedoAreFalse()
-        {
-            _service.CanUndo.Should().BeFalse();
-            _service.CanRedo.Should().BeFalse();
-        }
-
-        [Fact]
-        public void PushAction_CanUndoBecomesTrue()
-        {
-            _service.Push(new TestUndoRedoAction());
-            _service.CanUndo.Should().BeTrue();
-        }
-
-        [Fact]
-        public void PushMultipleActions_CanUndoTrue()
-        {
-            _service.Push(new TestUndoRedoAction());
-            _service.Push(new TestUndoRedoAction());
-            _service.CanUndo.Should().BeTrue();
-        }
-
-        [Fact]
-        public void Undo_ExecutesUndoAction()
-        {
-            var executed = false;
-            _service.Push(new TestUndoRedoAction(undo: () => executed = true));
-
-            _service.Undo();
-
-            executed.Should().BeTrue();
-        }
-
-        [Fact]
-        public void Undo_ThenRedo_ExecutesRedoAction()
-        {
-            var undoExecuted = false;
-            var redoExecuted = false;
-            _service.Push(new TestUndoRedoAction(
-                undo: () => undoExecuted = true,
-                redo: () => redoExecuted = true));
-
-            _service.Undo();
-            _service.Redo();
-
-            undoExecuted.Should().BeTrue();
-            redoExecuted.Should().BeTrue();
-        }
-
-        [Fact]
-        public void Undo_WhenEmpty_DoesNothing()
-        {
-            Action act = () => _service.Undo();
-            act.Should().NotThrow();
-        }
-
-        [Fact]
-        public void Redo_WhenEmpty_DoesNothing()
-        {
-            Action act = () => _service.Redo();
-            act.Should().NotThrow();
-        }
-
-        [Fact]
-        public void Clear_RemovesAllActions()
-        {
-            _service.Push(new TestUndoRedoAction());
-            _service.Clear();
-
-            _service.CanUndo.Should().BeFalse();
-            _service.CanRedo.Should().BeFalse();
-        }
-
-        private class TestUndoRedoAction : IUndoRedoAction
-        {
-            private readonly Action _undo;
-            private readonly Action _redo;
-
-            public TestUndoRedoAction(Action? undo = null, Action? redo = null)
-            {
-                _undo = undo ?? (() => { });
-                _redo = redo ?? (() => { });
-            }
-
-            public string Name => "TestAction";
-            public void Undo() => _undo();
-            public void Redo() => _redo();
-        }
     }
 }

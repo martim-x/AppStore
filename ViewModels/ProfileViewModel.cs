@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Threading.Tasks;
+using AppStore.Core.Data;
 using System.Windows.Input;
 using AppStore.Core.Services;
 using Project.Commands;
@@ -10,6 +11,7 @@ namespace Project.ViewModels
     public class ProfileViewModel : ViewModelBase
     {
         private readonly IAuthService _auth;
+        private readonly User? _profileUser;
         private readonly IThemeService _theme;
         private readonly IHealthCheckService? _health;
 
@@ -61,17 +63,10 @@ namespace Project.ViewModels
             set => SetField(ref _isDatabaseHealthy, value);
         }
 
-        public ICommand CheckDatabaseCommand { get; }
         public ICommand SaveProfileCommand { get; }
-        public ICommand ChangePasswordCommand { get; }
         public ICommand ToggleThemeCommand { get; }
 
-        // Delegates for password retrieval from code-behind (PasswordBox can't bind)
-        public Func<string>? GetOldPassword { get; set; }
-        public Func<string>? GetNewPassword { get; set; }
         public Func<bool>? ValidateProfile { get; set; }
-        public Func<bool>? ValidatePasswords { get; set; }
-        public Action? OldPasswordRejected { get; set; }
 
         public ProfileViewModel(IAuthService auth, IThemeService theme,
                                 IHealthCheckService? health = null)
@@ -81,7 +76,7 @@ namespace Project.ViewModels
             _health = health;
             _isDarkMode = theme.IsDark;
 
-            var user = auth.CurrentUser;
+            var user = _profileUser = auth.CurrentUser;
             if (user != null)
             {
                 _firstName = user.FirstName;
@@ -90,9 +85,7 @@ namespace Project.ViewModels
             }
 
             SaveProfileCommand = new RelayCommand(SaveProfile);
-            ChangePasswordCommand = new RelayCommand(ChangePassword);
             ToggleThemeCommand = new RelayCommand(ToggleTheme);
-            CheckDatabaseCommand = new AsyncRelayCommand(CheckDatabaseAsync);
 
             // Первичная проверка состояния БД при открытии профиля
             _ = CheckDatabaseAsync();
@@ -131,31 +124,24 @@ namespace Project.ViewModels
             }
         }
 
-        private void ChangePassword()
+        public string? ChangePassword(string oldPassword, string newPassword)
         {
-            if (ValidatePasswords?.Invoke() == false) return;
-            var oldPw = GetOldPassword?.Invoke() ?? "";
-            var newPw = GetNewPassword?.Invoke() ?? "";
-
-            if (string.IsNullOrEmpty(newPw))
-            {
-                StatusMessage = "New password cannot be empty";
-                return;
-            }
+            if (_profileUser is null || !ReferenceEquals(_auth.CurrentUser, _profileUser))
+                return "PasswordChangeAccountChanged";
 
             try
             {
-                _auth.ChangePassword(oldPw, newPw);
-                StatusMessage = "Password changed";
+                _auth.ChangePassword(oldPassword, newPassword);
+                return null;
             }
             catch (UnauthorizedAccessException)
             {
-                OldPasswordRejected?.Invoke();
-                StatusMessage = "Old password is incorrect";
+                return "FieldOldPassword";
             }
             catch (Exception ex)
             {
-                StatusMessage = ex.Message;
+                System.Diagnostics.Trace.TraceWarning("Password change failed: {0}", ex.GetType().Name);
+                return "PasswordChangeError";
             }
         }
 

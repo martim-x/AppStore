@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.ComponentModel.DataAnnotations.Schema;
+using Project.Services;
 
 namespace AppStore.Core.Data
 {
@@ -8,8 +10,9 @@ namespace AppStore.Core.Data
     /// Модель приложения в каталоге.
     /// Реализует интерфейс IApp для привязки к UI.
     /// </summary>
-    public class App : IApp
+    public class App : IApp, INotifyPropertyChanged
     {
+        public event PropertyChangedEventHandler? PropertyChanged;
         /// <summary>Уникальный идентификатор приложения.</summary>
         public Guid Id { get; set; } = Guid.NewGuid();
 
@@ -43,13 +46,33 @@ namespace AppStore.Core.Data
         public Guid? CategoryId { get; set; }
 
         /// <summary>Рейтинг (0.0 - 5.0).</summary>
-        public double Rating { get; set; }
+        public double Rating
+        {
+            get => _rating;
+            set
+            {
+                if (_rating.Equals(value)) return;
+                _rating = value;
+                PropertyChanged?.Invoke(this, new(nameof(Rating)));
+            }
+        }
+        private double _rating;
 
         /// <summary>Количество оценок.</summary>
-        public int RatingCount { get; set; }
+        public int RatingCount
+        {
+            get => _ratingCount;
+            set
+            {
+                if (_ratingCount == value) return;
+                _ratingCount = value;
+                PropertyChanged?.Invoke(this, new(nameof(RatingCount)));
+            }
+        }
+        private int _ratingCount;
 
-        /// <summary>Цена в условных единицах.</summary>
-        public double Price { get; set; }
+        /// <summary>Цена в виртуальных долларах.</summary>
+        public decimal Price { get; set; }
 
         /// <summary>Версия приложения.</summary>
         public string Version { get; set; } = string.Empty;
@@ -84,6 +107,50 @@ namespace AppStore.Core.Data
         /// <summary>Установлено ли у текущего пользователя.</summary>
         public bool IsDownloaded { get; set; }
 
+        [NotMapped, System.Text.Json.Serialization.JsonIgnore]
+        public bool IsOwned { get; set; }
+        [NotMapped, System.Text.Json.Serialization.JsonIgnore]
+        public bool CanPurchase { get; set; }
+
+        [NotMapped, System.Text.Json.Serialization.JsonIgnore]
+        public bool CanOpenOwned { get; set; }
+        [NotMapped, System.Text.Json.Serialization.JsonIgnore]
+        public bool CanInstallOwned { get; set; }
+        [NotMapped, System.Text.Json.Serialization.JsonIgnore]
+        public bool CanRemoveOwned { get; set; }
+        [NotMapped, System.Text.Json.Serialization.JsonIgnore]
+        public bool ShowOpenOwned { get; set; }
+        [NotMapped, System.Text.Json.Serialization.JsonIgnore]
+        public bool ShowInstallOwned { get; set; }
+        [NotMapped, System.Text.Json.Serialization.JsonIgnore]
+        public bool ShowUnavailableOwned => IsOwned && !ShowOpenOwned && !ShowInstallOwned;
+
+        private bool _isInstalling;
+        [NotMapped, System.Text.Json.Serialization.JsonIgnore, Newtonsoft.Json.JsonIgnore]
+        public bool IsInstalling
+        {
+            get => _isInstalling;
+            set
+            {
+                if (_isInstalling == value) return;
+                _isInstalling = value;
+                PropertyChanged?.Invoke(this, new(nameof(IsInstalling)));
+            }
+        }
+
+        private double _installationProgress;
+        [NotMapped, System.Text.Json.Serialization.JsonIgnore, Newtonsoft.Json.JsonIgnore]
+        public double InstallationProgress
+        {
+            get => _installationProgress;
+            set
+            {
+                if (_installationProgress == value) return;
+                _installationProgress = value;
+                PropertyChanged?.Invoke(this, new(nameof(InstallationProgress)));
+            }
+        }
+
         /// <summary>Доступно ли для установки.</summary>
         public bool IsInStock { get; set; } = true;
 
@@ -91,7 +158,7 @@ namespace AppStore.Core.Data
         public int DownloadCount { get; set; }
 
         /// <summary>Процент скидки (null = нет скидки).</summary>
-        public double? DiscountPercent { get; set; }
+        public decimal? DiscountPercent { get; set; }
 
         /// <summary>Дата релиза.</summary>
         public DateTime ReleaseDate { get; set; }
@@ -107,13 +174,7 @@ namespace AppStore.Core.Data
         /// <summary>
         /// Итоговая цена с учётом скидки.
         /// </summary>
-        public double FinalPrice =>
-            DiscountPercent.HasValue ? Price * (1.0 - DiscountPercent.Value / 100.0) : Price;
-
-        public string ButtonLabel =>
-            IsDownloaded ? "Удалить"
-            : FinalPrice <= 0 ? "Установить"
-            : $"${FinalPrice:F2}";
+        public decimal FinalPrice => StorePricing.FinalPrice(Price, DiscountPercent);
 
         /// <summary>
         /// Описание для указанного языка интерфейса ("en", "ru" и т.п.).
@@ -129,6 +190,8 @@ namespace AppStore.Core.Data
     /// </summary>
     public class User : IUser
     {
+        internal const decimal StartingBalance = 300m;
+
         /// <summary>Уникальный идентификатор пользователя.</summary>
         public Guid Id { get; set; } = Guid.NewGuid();
 
@@ -175,6 +238,9 @@ namespace AppStore.Core.Data
 
         /// <summary>Роль: User или Admin.</summary>
         public UserRole Role { get; set; } = UserRole.User;
+
+        /// <summary>Баланс в виртуальных долларах.</summary>
+        public decimal Balance { get; set; }
 
         /// <summary>Цвет аватара (HEX, хранится в профиле).</summary>
         [NotMapped]
@@ -248,6 +314,29 @@ namespace AppStore.Core.Data
 
         /// <summary>Дата установки/покупки.</summary>
         public DateTime InstalledAt { get; set; } = DateTime.Now;
+    }
+
+    /// <summary>Право пользователя на приложение, независимо от установки.</summary>
+    public class Purchase
+    {
+        public Guid UserId { get; set; }
+        public Guid AppId { get; set; }
+        public decimal PricePaid { get; set; }
+
+        /// <summary>Время покупки в UTC; если не задано, его проставит БД.</summary>
+        public DateTime PurchasedAt { get; set; }
+    }
+
+    /// <summary>Метаданные единственного ZIP-пакета карточки.</summary>
+    public class AppPackage
+    {
+        public Guid AppId { get; set; }
+        public long ZipSizeBytes { get; set; }
+        public long UnpackedSizeBytes { get; set; }
+        public string PayloadSha256 { get; set; } = string.Empty;
+
+        /// <summary>Относительный путь до EXE в распакованном пакете.</summary>
+        public string EntryExePath { get; set; } = string.Empty;
     }
 
     /// <summary>

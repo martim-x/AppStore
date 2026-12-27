@@ -11,12 +11,10 @@ public class InputTextLayoutTests
     private static readonly XNamespace Presentation = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
     private static readonly XNamespace Xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
 
-    [Theory]
-    [InlineData("LightAppTheme.xaml")]
-    [InlineData("DarkAppTheme.xaml")]
-    public void FormTextBoxContentHost_UsesTextBoxScrollSettings(string themeFile)
+    [Fact]
+    public void FormTextBoxContentHost_UsesTextBoxScrollSettings()
     {
-        var document = LoadXaml(Path.Combine("Resources", "Styles", themeFile));
+        var document = LoadXaml(Path.Combine("Resources", "Styles", "CommonAppStyles.xaml"));
         var style = document.Descendants(Presentation + "Style")
             .Single(element => (string?)element.Attribute(Xaml + "Key") == "FormTextBoxStyle");
         var host = style.Descendants(Presentation + "ScrollViewer")
@@ -28,18 +26,33 @@ public class InputTextLayoutTests
             (string?)host.Attribute("VerticalScrollBarVisibility"));
     }
 
-    [Theory]
-    [InlineData("LightAppTheme.xaml")]
-    [InlineData("DarkAppTheme.xaml")]
-    public void SearchBoxContentHost_IsNotVerticallyCentered(string themeFile)
+    [Fact]
+    public void SearchBoxContentHost_IsNotVerticallyCentered()
     {
-        var document = LoadXaml(Path.Combine("Resources", "Styles", themeFile));
+        var document = LoadXaml(Path.Combine("Resources", "Styles", "CommonAppStyles.xaml"));
         var style = document.Descendants(Presentation + "Style")
             .Single(element => (string?)element.Attribute(Xaml + "Key") == "SearchBoxStyle");
         var host = style.Descendants(Presentation + "ScrollViewer")
             .Single(element => (string?)element.Attribute(Xaml + "Name") == "PART_ContentHost");
 
         Assert.NotEqual("Center", (string?)host.Attribute("VerticalAlignment"));
+    }
+
+    [Fact]
+    public void BothThemes_MergeCommonStylesWithoutRedefiningThem()
+    {
+        var shared = LoadXaml(Path.Combine("Resources", "Styles", "CommonAppStyles.xaml"));
+        var sharedStyleKeys = shared.Root!.Elements(Presentation + "Style")
+            .Select(e => (string?)e.Attribute(Xaml + "Key") ?? (string?)e.Attribute("TargetType")).ToArray();
+        foreach (var theme in new[] { "LightAppTheme.xaml", "DarkAppTheme.xaml" })
+        {
+            var document = LoadXaml(Path.Combine("Resources", "Styles", theme));
+            var root = document.Root!;
+            Assert.Contains(root.Descendants(Presentation + "ResourceDictionary"),
+                e => (string?)e.Attribute("Source") == "CommonAppStyles.xaml");
+            Assert.DoesNotContain(root.Elements(Presentation + "Style"),
+                e => sharedStyleKeys.Contains((string?)e.Attribute(Xaml + "Key") ?? (string?)e.Attribute("TargetType")));
+        }
     }
 
     [Fact]
@@ -94,15 +107,26 @@ public class InputTextLayoutTests
     }
 
     [Fact]
-    public void ProfilePasswordContentHosts_AreNotVerticallyCentered()
+    public void AuthInputs_ShareStretchedTemplatesAndFixedFrame()
     {
-        var document = LoadXaml(Path.Combine("Views", "ProfilePopup.xaml"));
-        var hosts = document.Descendants(Presentation + "ScrollViewer")
-            .Where(element => (string?)element.Attribute(Xaml + "Name") == "PART_ContentHost")
-            .ToArray();
-
+        var styles = LoadXaml(Path.Combine("Resources", "Styles", "AuthFields.xaml"));
+        var allStyles = styles.Descendants(Presentation + "Style").ToArray();
+        var input = Assert.Single(allStyles, e => (string?)e.Attribute(Xaml + "Key") == "AuthInputStyle");
+        Assert.Contains(input.Elements(Presentation + "Setter"),
+            e => (string?)e.Attribute("Property") == "Padding" && (string?)e.Attribute("Value") == "8,7");
+        var hosts = styles.Descendants(Presentation + "ScrollViewer").ToArray();
         Assert.Equal(2, hosts.Length);
         Assert.All(hosts, host => Assert.NotEqual("Center", (string?)host.Attribute("VerticalAlignment")));
+
+        var login = LoadXaml(Path.Combine("Views", "LoginWindow.xaml"));
+        var changePassword = LoadXaml(Path.Combine("Views", "ChangePasswordWindow.xaml"));
+        var loginBox = Assert.Single(login.Descendants(Presentation + "TextBox"));
+        Assert.Equal("{StaticResource AuthTextBoxStyle}", (string?)loginBox.Attribute("Style"));
+        var passwords = login.Descendants(Presentation + "PasswordBox")
+            .Concat(changePassword.Descendants(Presentation + "PasswordBox")).ToArray();
+        Assert.Equal(4, passwords.Length);
+        Assert.All(passwords, field =>
+            Assert.Equal("{StaticResource AuthPasswordBoxStyle}", (string?)field.Attribute("Style")));
     }
 
     [Fact]

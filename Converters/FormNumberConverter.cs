@@ -13,7 +13,11 @@ public sealed class FormNumberConverter : IValueConverter
     public object? ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
     {
         var text = value as string ?? string.Empty;
-        if (targetType == typeof(double?) && string.IsNullOrWhiteSpace(text)) return null;
-        return ValidationService.TryNumber(text, out var number) ? number : Binding.DoNothing;
+        return (parameter as string) switch
+        {
+            "Price" => ValidationService.TryPrice(text, out var price) ? price : Binding.DoNothing,
+            "DiscountPercent" => ValidationService.TryDiscountPercent(text, out var discount) ? discount : Binding.DoNothing,
+            _ => Binding.DoNothing,
+        };
     }
 }

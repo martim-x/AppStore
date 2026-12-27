@@ -1,5 +1,4 @@
 ﻿using System;
-using BCrypt.Net;
 using AppStore.Core.Data;
 
 namespace Project.Services
@@ -53,7 +52,7 @@ namespace Project.Services
             // мешать аутентификации. Пользователь возвращается в любом случае.
             // Пользователь авторизован – назначаем сессию ДО попытки
             // обновления хеша, чтобы сбой UpdateUser никогда не блокировал вход.
-            _currentUser = user;
+            OpenSession(user);
 
             if (IsLegacySha256Hash(user.PasswordHash))
             {
@@ -71,15 +70,6 @@ namespace Project.Services
                     user.PasswordHash = legacyHash;
                 }
             }
-
-            if (_repo is JsonRep jsonRep)
-                jsonRep.SetCurrentUser(user.Id);
-
-            if (_repo is PostgreSQLRepADO adoRep)
-                adoRep.SetCurrentUser(user.Id);
-
-            if (_repo is PostgreSQLRepEF efRep)
-                efRep.SetCurrentUser(user.Id);
 
             return _currentUser;
         }
@@ -106,6 +96,7 @@ namespace Project.Services
                 Login = normalizedLogin,
                 PasswordHash = _passwordHasher.HashPassword(password),
                 Role = UserRole.User,
+                Balance = User.StartingBalance,
             };
 
             _repo.AddUser(user);
@@ -115,18 +106,11 @@ namespace Project.Services
         }
 
         /// <summary>Открыть сессию пользователя во всех реализациях репозитория.</summary>
-        private void OpenSession(User user)
+        private void OpenSession(User? user)
         {
             _currentUser = user;
 
-            if (_repo is JsonRep jsonRep)
-                jsonRep.SetCurrentUser(user.Id);
-
-            if (_repo is PostgreSQLRepADO adoRep)
-                adoRep.SetCurrentUser(user.Id);
-
-            if (_repo is PostgreSQLRepEF efRep)
-                efRep.SetCurrentUser(user.Id);
+            _repo.SetCurrentUser(user?.Id);
         }
 
         /// <summary>
@@ -144,19 +128,7 @@ namespace Project.Services
         /// <summary>
         /// Выход пользователя (очистка сессии).
         /// </summary>
-        public void Logout()
-        {
-            _currentUser = null;
-
-            if (_repo is JsonRep jsonRep)
-                jsonRep.SetCurrentUser(null);
-
-            if (_repo is PostgreSQLRepADO adoRep)
-                adoRep.SetCurrentUser(null);
-
-            if (_repo is PostgreSQLRepEF efRep)
-                efRep.SetCurrentUser(null);
-        }
+        public void Logout() => OpenSession(null);
 
         /// <summary>
         /// Обновление профиля текущего пользователя.
@@ -217,22 +189,9 @@ namespace Project.Services
         /// <summary>
         /// Проверка пароля: сначала BCrypt, затем fallback на SHA-256.
         /// </summary>
-        private bool VerifyPassword(string password, string hash)
-        {
-            // Try BCrypt first (new passwords)
-            try
-            {
-                if (BCrypt.Net.BCrypt.Verify(password, hash))
-                    return true;
-            }
-            catch { }
+        private bool VerifyPassword(string password, string hash) =>
+            _passwordHasher.VerifyPassword(password, hash)
+            || _sha256Hasher.VerifyPassword(password, hash);
 
-            // Fallback to SHA-256 (legacy passwords)
-            return _sha256Hasher.VerifyPassword(password, hash);
-        }
-
-        // Kept for backward compatibility (tests, seed data)
-        public static string HashPasswordStatic(string password) =>
-            Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(password))).ToLower();
     }
 }

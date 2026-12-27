@@ -46,7 +46,7 @@ namespace AppStore.Core.Data
             SaveBufferFiles();
         }
 
-        public void SetCurrentUser(Guid? userId)
+        public override void SetCurrentUser(Guid? userId)
         {
             _currentUserId = userId;
             SaveBufferFiles();
@@ -270,8 +270,7 @@ namespace AppStore.Core.Data
                 .Select(r => r.Value)
                 .ToList();
 
-            app.Rating = values.Count > 0 ? Math.Round(values.Average(), 1) : 0;
-            app.RatingCount = values.Count;
+            (app.Rating, app.RatingCount) = Project.Services.RatingAggregator.Calculate(values);
 
             SaveApps();
             SaveRatings();

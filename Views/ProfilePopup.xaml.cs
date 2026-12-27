@@ -23,14 +23,29 @@ namespace Project.Views
         public void Initialize(Window owner)
         {
             var auth = _services.GetRequiredService<IAuthService>();
-            var theme = _services.GetRequiredService<IThemeService>();
-            var health = _services.GetService<IHealthCheckService>();
 
             Owner = owner;
             MaxHeight = SystemParameters.WorkArea.Height - 32;
             var user = auth.CurrentUser!;
             AvatarLetter.Text = user.AvatarLetter;
             LoginText.Text = user.Login;
+            Loaded += async (_, _) =>
+            {
+                try
+                {
+                    var balance = await _services.GetRequiredService<IStoreLibraryService>().GetBalanceAsync();
+                    if (balance.HasValue && auth.CurrentUser?.Id == user.Id)
+                    {
+                        BalanceText.Text = FormattableString.Invariant($"${balance.Value:F2}");
+                        return;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Trace.TraceError("Balance lookup failed: {0}", ex.GetType().Name);
+                }
+                BalanceText.SetResourceReference(System.Windows.Controls.TextBlock.TextProperty, "WalletUnavailable");
+            };
 
             AvatarBorder.Background = new SolidColorBrush(
                 (Color)ColorConverter.ConvertFromString(user.AvatarColor));
@@ -46,18 +61,11 @@ namespace Project.Views
                 RoleBadge.Background = new SolidColorBrush(Color.FromRgb(0, 114, 247));
             }
 
-            var vm = new ProfileViewModel(auth, theme, health);
-            vm.GetOldPassword = () => OldPasswordBox.Password;
-            vm.GetNewPassword = () => NewPasswordBox.Password;
+            var vm = _services.GetRequiredService<ProfileViewModel>();
             DataContext = vm;
             var profile = new FormFields();
             profile.AddBoundFields(this);
             vm.ValidateProfile = profile.Validate;
-            var passwords = new FormFields();
-            passwords.Add(OldPasswordBox, () => ValidationService.Check("Password", OldPasswordBox.Password), OldPwBorder);
-            passwords.Add(NewPasswordBox, () => ValidationService.Check("NewPassword", NewPasswordBox.Password), NewPwBorder);
-            vm.ValidatePasswords = passwords.Validate;
-            vm.OldPasswordRejected = () => passwords.Reject(OldPasswordBox, "FieldOldPassword");
 
             // Позиционирование: WindowStartupLocation=CenterOwner в XAML —
             // окно настроек всплывает по центру главного окна
@@ -72,8 +80,6 @@ namespace Project.Views
             Close();
         }
 
-        private void OnDeactivated(object sender, System.EventArgs e) { }
-
         /// <summary>
         /// Переключение языка из настроек профиля (APP-001).
         /// Команда живёт в MainViewModel — она же обновляет валюту и сохраняет выбор в профиль.
@@ -87,20 +93,10 @@ namespace Project.Views
                 vm.SwitchLanguageCommand.Execute(lang);
         }
 
-        private void OnPasswordBoxGotFocus(object sender, RoutedEventArgs e)
+        private void OnChangePassword(object sender, RoutedEventArgs e)
         {
-            if (sender == OldPasswordBox && OldPwBorder != null)
-                OldPwBorder.BorderBrush = (Brush)FindResource("AccentBlueBrush");
-            if (sender == NewPasswordBox && NewPwBorder != null)
-                NewPwBorder.BorderBrush = (Brush)FindResource("AccentBlueBrush");
-        }
-
-        private void OnPasswordBoxLostFocus(object sender, RoutedEventArgs e)
-        {
-            if (sender == OldPasswordBox && OldPwBorder != null)
-                OldPwBorder.BorderBrush = (Brush)FindResource("DividerBrush");
-            if (sender == NewPasswordBox && NewPwBorder != null)
-                NewPwBorder.BorderBrush = (Brush)FindResource("DividerBrush");
+            if (DataContext is ProfileViewModel vm)
+                new ChangePasswordWindow(vm) { Owner = this }.ShowDialog();
         }
     }
 }

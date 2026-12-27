@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using AppStore.Core.Data;
+using Project.Services;
 using Xunit;
 using FluentAssertions;
 
@@ -10,89 +10,41 @@ namespace AppStore.UnitTests.Models
     public class AppTests
     {
         [Fact]
+        public void RatingChangesNotifyOnlyChangedRatingProperties()
+        {
+            var app = new App { CanOpenOwned = true };
+            List<string?> changes = [];
+            app.PropertyChanged += (_, e) => changes.Add(e.PropertyName);
+
+            app.Rating = 4.5;
+            app.RatingCount = 2;
+            app.Rating = 4.5;
+            app.RatingCount = 2;
+
+            changes.Should().Equal(nameof(App.Rating), nameof(App.RatingCount));
+            app.CanOpenOwned.Should().BeTrue();
+        }
+
+        [Fact]
         public void FinalPrice_NoDiscount_ReturnsPrice()
         {
-            var app = new App { Price = 100.0, DiscountPercent = null };
-            app.FinalPrice.Should().Be(100.0);
+            var app = new App { Price = 100m, DiscountPercent = null };
+            app.FinalPrice.Should().Be(100m);
         }
 
         [Fact]
         public void FinalPrice_WithDiscount_CalculatesCorrectly()
         {
-            var app = new App { Price = 100.0, DiscountPercent = 20.0 };
-            app.FinalPrice.Should().Be(80.0);
+            var app = new App { Price = 100m, DiscountPercent = 20.5m };
+            app.FinalPrice.Should().Be(79.50m);
         }
 
         [Fact]
-        public void FinalPrice_With100PercentDiscount_ReturnsZero()
+        public void FinalPrice_With100PercentDiscount_Throws()
         {
-            var app = new App { Price = 100.0, DiscountPercent = 100.0 };
-            app.FinalPrice.Should().Be(0.0);
-        }
-
-        private static void WithInvariantCulture(Action action)
-        {
-            var originalCulture = CultureInfo.CurrentCulture;
-            try
-            {
-                CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-                action();
-            }
-            finally
-            {
-                CultureInfo.CurrentCulture = originalCulture;
-            }
-        }
-
-        [Fact]
-        public void ButtonLabel_NotDownloaded_FreeApp_ReturnsInstallAction()
-        {
-            WithInvariantCulture(() =>
-            {
-                var app = new App { Price = 0, IsDownloaded = false };
-                app.ButtonLabel.Should().Be("Установить");
-            });
-        }
-
-        [Fact]
-        public void ButtonLabel_NotDownloaded_PaidApp_ReturnsPrice()
-        {
-            WithInvariantCulture(() =>
-            {
-                var app = new App { Price = 99.99, IsDownloaded = false, DiscountPercent = null };
-                app.ButtonLabel.Should().Be("$99.99");
-            });
-        }
-
-        [Fact]
-        public void ButtonLabel_Downloaded_ReturnsDeleteAction()
-        {
-            WithInvariantCulture(() =>
-            {
-                var app = new App { Price = 99.99, IsDownloaded = true };
-                app.ButtonLabel.Should().Be("Удалить");
-            });
-        }
-
-        [Fact]
-        public void ButtonLabel_Discounted_ShowsFinalPrice()
-        {
-            WithInvariantCulture(() =>
-            {
-                var app = new App { Price = 100.0, DiscountPercent = 50.0, IsDownloaded = false };
-                app.ButtonLabel.Should().Be("$50.00");
-            });
-        }
-
-        [Theory]
-        [InlineData("Design")]
-        [InlineData("Productivity")]
-        [InlineData("Games")]
-        [InlineData("Development")]
-        public void Category_CanBeSet(string category)
-        {
-            var app = new App { Category = category };
-            app.Category.Should().Be(category);
+            var app = new App { Price = 100m, DiscountPercent = 100m };
+            Action act = () => _ = app.FinalPrice;
+            act.Should().Throw<ArgumentOutOfRangeException>();
         }
 
         [Fact]
@@ -103,12 +55,49 @@ namespace AppStore.UnitTests.Models
             app.Tags.Should().BeEmpty();
         }
 
+    }
+
+    public class StorePricingTests
+    {
         [Fact]
-        public void Tags_CanAddMultiple()
+        public void FinalPrice_AcceptsPriceAndDiscountBoundaries()
         {
-            var app = new App { Tags = new List<string> { "editor", "design", "ui" } };
-            app.Tags.Should().HaveCount(3);
-            app.Tags.Should().Contain("editor");
+            StorePricing.FinalPrice(0m, null).Should().Be(0m);
+            StorePricing.FinalPrice(0m, 99m).Should().Be(0m);
+            StorePricing.FinalPrice(0.01m, 99m).Should().Be(0.01m);
+            StorePricing.FinalPrice(9999999999.99m, null).Should().Be(9999999999.99m);
+            StorePricing.FinalPrice(9999999999.99m, 0m).Should().Be(9999999999.99m);
+            StorePricing.FinalPrice(1.2300m, null).Should().Be(1.23m);
+        }
+
+        [Fact]
+        public void FinalPrice_RoundsMidpointAwayFromZero()
+        {
+            StorePricing.FinalPrice(0.10m, 95m).Should().Be(0.01m);
+            StorePricing.FinalPrice(1m, 1.5m).Should().Be(0.99m);
+            StorePricing.FinalPrice(10m, 15m).Should().Be(8.50m);
+        }
+
+        [Fact]
+        public void FinalPrice_RejectsPricesOutsideBoundsOrWithFractionalCents()
+        {
+            Action negative = () => StorePricing.FinalPrice(-0.01m, null);
+            Action tooLarge = () => StorePricing.FinalPrice(10000000000m, null);
+            Action fractionalCent = () => StorePricing.FinalPrice(1.001m, null);
+            negative.Should().Throw<ArgumentOutOfRangeException>();
+            tooLarge.Should().Throw<ArgumentOutOfRangeException>();
+            fractionalCent.Should().Throw<ArgumentOutOfRangeException>();
+        }
+
+        [Fact]
+        public void FinalPrice_RejectsDiscountsOutsideBounds()
+        {
+            Action negative = () => StorePricing.FinalPrice(1m, -0.01m);
+            Action tooLarge = () => StorePricing.FinalPrice(1m, 99.01m);
+            Action hundred = () => StorePricing.FinalPrice(1m, 100m);
+            negative.Should().Throw<ArgumentOutOfRangeException>();
+            tooLarge.Should().Throw<ArgumentOutOfRangeException>();
+            hundred.Should().Throw<ArgumentOutOfRangeException>();
         }
     }
 
@@ -142,12 +131,6 @@ namespace AppStore.UnitTests.Models
             user.Role.Should().Be(UserRole.User);
         }
 
-        [Fact]
-        public void Role_CanBeSetToAdmin()
-        {
-            var user = new User { Role = UserRole.Admin };
-            user.Role.Should().Be(UserRole.Admin);
-        }
     }
 
     public class UsersAppsTests

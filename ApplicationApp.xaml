@@ -13,14 +13,13 @@
     <!--
         ResourceDictionary — корневой словарь приложения.
         MergedDictionaries подключаются первыми; ключи из них
-        доступны наравне с ключами, c:\users\tim\documents\objectorientedprogramming\term2\lab4-12\appstore\applicationapp.xaml.cs
-c:\users\tim\documents\objectorientedprogramming\term2\lab4-12\appstore\applicationapp.xaml
-объявленными напрямую здесь.
+        доступны наравне с ключами, объявленными напрямую здесь.
     -->
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="Resources/Styles/LightAppTheme.xaml" />
         <ResourceDictionary Source="Resources/Localization/en.xaml" />
+        <ResourceDictionary Source="Resources/Styles/AuthFields.xaml" />
       </ResourceDictionary.MergedDictionaries>
       <!--
           Глобальный стиль для ВСЕХ окон приложения (Window и наследники).
@@ -48,6 +47,121 @@ c:\users\tim\documents\objectorientedprogramming\term2\lab4-12\appstore\applicat
       <converters:RoleNameConverter x:Key="RoleNameConv" />
       <converters:ButtonLabelConverter x:Key="ButtonLabelConv" />
       <converters:LocalizedDescriptionConverter x:Key="LocalizedDescConv" />
+      <converters:InstallationArcConverter x:Key="InstallationArc" />
+      <DataTemplate x:Key="InstallationProgressTemplate">
+        <Button Style="{DynamicResource PrimaryButtonStyle}" MinWidth="104"
+                ToolTip="{DynamicResource Cancel}" AutomationProperties.Name="{DynamicResource Cancel}"
+                Command="{Binding DataContext.CancelInstallCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+          <Grid>
+            <!-- Preserve the exact localized label's measured size while it is hidden. -->
+            <TextBlock x:Name="InstallLabel" Text="{DynamicResource OwnedInstallButton}"
+                       Visibility="Hidden" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <Viewbox Width="{Binding ActualHeight, ElementName=InstallLabel}"
+                     Height="{Binding ActualHeight, ElementName=InstallLabel}"
+                     HorizontalAlignment="Center" VerticalAlignment="Center">
+              <Grid Width="36" Height="36">
+                <Path Stroke="White" Opacity="0.28" StrokeThickness="4" Stretch="None">
+                  <Path.Data>
+                    <EllipseGeometry Center="18,18" RadiusX="15" RadiusY="15" />
+                  </Path.Data>
+                </Path>
+                <Path Stroke="White" StrokeThickness="4"
+                      StrokeStartLineCap="Flat" StrokeEndLineCap="Flat" Stretch="None"
+                      Data="{Binding InstallationProgress, Converter={StaticResource InstallationArc}}" />
+              </Grid>
+            </Viewbox>
+          </Grid>
+        </Button>
+      </DataTemplate>
+      <!-- Tag is true only for library rows; detail/catalog keep availability actions. -->
+      <DataTemplate x:Key="OwnedAppActionsTemplate">
+        <StackPanel VerticalAlignment="Center">
+          <WrapPanel Orientation="Horizontal" HorizontalAlignment="Right"
+                     Visibility="{Binding IsInstalling, Converter={StaticResource InverseBoolToVis}}">
+            <Button MinWidth="104" Content="{DynamicResource OwnedRemoveButton}"
+                    Command="{Binding DataContext.RemoveOwnedCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+              <Button.Style>
+                <Style TargetType="Button" BasedOn="{StaticResource GetButtonStyle}">
+                  <Setter Property="Visibility" Value="Collapsed" />
+                  <Setter Property="Margin" Value="0" />
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding CanOpenOwned}" Value="True">
+                      <Setter Property="Margin" Value="0,0,8,0" />
+                    </DataTrigger>
+                    <MultiDataTrigger>
+                      <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding CanRemoveOwned}" Value="True" />
+                        <Condition Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContentControl}}" Value="True" />
+                      </MultiDataTrigger.Conditions>
+                      <Setter Property="Visibility" Value="Visible" />
+                    </MultiDataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </Button.Style>
+            </Button>
+            <Button MinWidth="104" Margin="0"
+                    Command="{Binding DataContext.OpenOwnedCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+              <Button.Style>
+                <Style TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">
+                  <Setter Property="Visibility" Value="{Binding ShowOpenOwned, Converter={StaticResource BoolToVis}}" />
+                  <Style.Triggers>
+                    <MultiDataTrigger>
+                      <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding CanOpenOwned}" Value="False" />
+                        <Condition Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContentControl}}" Value="True" />
+                      </MultiDataTrigger.Conditions>
+                      <Setter Property="Visibility" Value="Collapsed" />
+                    </MultiDataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </Button.Style>
+              <TextBlock><TextBlock.Style><Style TargetType="TextBlock">
+                <Setter Property="Text" Value="{DynamicResource OwnedOpenButton}" />
+                <Style.Triggers><DataTrigger Binding="{Binding CanOpenOwned}" Value="False">
+                  <Setter Property="Text" Value="{DynamicResource UnavailableButton}" />
+                </DataTrigger></Style.Triggers>
+              </Style></TextBlock.Style></TextBlock>
+            </Button>
+            <Button MinWidth="104" Margin="0"
+                    Command="{Binding DataContext.InstallOwnedCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+              <Button.Style>
+                <Style TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">
+                  <Setter Property="Visibility" Value="{Binding ShowInstallOwned, Converter={StaticResource BoolToVis}}" />
+                  <Style.Triggers>
+                    <MultiDataTrigger>
+                      <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding CanInstallOwned}" Value="False" />
+                        <Condition Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContentControl}}" Value="True" />
+                      </MultiDataTrigger.Conditions>
+                      <Setter Property="Visibility" Value="Collapsed" />
+                    </MultiDataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </Button.Style>
+              <TextBlock><TextBlock.Style><Style TargetType="TextBlock">
+                <Setter Property="Text" Value="{DynamicResource OwnedInstallButton}" />
+                <Style.Triggers><DataTrigger Binding="{Binding CanInstallOwned}" Value="False">
+                  <Setter Property="Text" Value="{DynamicResource UnavailableButton}" />
+                </DataTrigger></Style.Triggers>
+              </Style></TextBlock.Style></TextBlock>
+            </Button>
+            <Button MinWidth="104" IsEnabled="False" Content="{DynamicResource UnavailableButton}">
+              <Button.Style>
+                <Style TargetType="Button" BasedOn="{StaticResource GetButtonStyle}">
+                  <Setter Property="Visibility" Value="{Binding ShowUnavailableOwned, Converter={StaticResource BoolToVis}}" />
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContentControl}}" Value="True">
+                      <Setter Property="Visibility" Value="Collapsed" />
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </Button.Style>
+            </Button>
+          </WrapPanel>
+          <ContentControl HorizontalAlignment="Right" Content="{Binding}" ContentTemplate="{StaticResource InstallationProgressTemplate}"
+                          Visibility="{Binding IsInstalling, Converter={StaticResource BoolToVis}}" />
+        </StackPanel>
+      </DataTemplate>
     </ResourceDictionary>
   </Application.Resources>
 </Application>

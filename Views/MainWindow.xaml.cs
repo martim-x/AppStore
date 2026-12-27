@@ -1,5 +1,4 @@
 using System;
-using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls.Primitives;
@@ -19,8 +18,6 @@ namespace Project.Views
         // Expose services for child controls (AppDetailView needs it for EditDeleteDialog)
         internal IServiceProvider Services => _services;
 
-        public ObservableCollection<string> EventLog { get; } = new();
-
         public MainWindow(IServiceProvider services)
         {
             _services = services ?? throw new ArgumentNullException(nameof(services));
@@ -36,40 +33,24 @@ namespace Project.Views
             catch { }
         }
 
-        private void Log(string message)
-        {
-            EventLog.Add($"{DateTime.Now:HH:mm:ss} | {message}");
-            Debug.WriteLine(message);
-        }
-
         private void Banner_PreviewBannerClick(object sender, RoutedEventArgs e)
         {
-            Log("PreviewBannerClick (Tunneling) -> MainWindow");
+            Debug.WriteLine("PreviewBannerClick (Tunneling) -> MainWindow");
         }
 
         private void Banner_BannerLoaded(object sender, RoutedEventArgs e)
         {
-            Log("BannerLoaded (Direct) -> MainWindow");
+            Debug.WriteLine("BannerLoaded (Direct) -> MainWindow");
         }
 
         private void Banner_BannerClicked(object sender, RoutedEventArgs e)
         {
-            Log("BannerClicked (Bubbling) -> MainWindow");
-        }
-
-        private void AppCard_PreviewCardClick(object sender, RoutedEventArgs e)
-        {
-            Log("PreviewCardClick (Tunneling) -> MainWindow");
-        }
-
-        private void AppCard_CardClicked(object sender, RoutedEventArgs e)
-        {
-            Log("CardClicked (Bubbling) -> MainWindow");
+            Debug.WriteLine("BannerClicked (Bubbling) -> MainWindow");
         }
 
         private void AppRow_RowClicked(object sender, RoutedEventArgs e)
         {
-            Log("AppRow RowClicked (Bubbling) -> MainWindow");
+            Debug.WriteLine("AppRow RowClicked (Bubbling) -> MainWindow");
         }
 
         private void DownloadApp_CanExecute(object sender, CanExecuteRoutedEventArgs e)
@@ -81,7 +62,7 @@ namespace Project.Views
         {
             if (e.Parameter is App app)
             {
-                Log($"RoutedUICommand DownloadApp executed for: {app.FullName}");
+                Debug.WriteLine($"RoutedUICommand DownloadApp executed for: {app.FullName}");
 
                 if (Vm.DownloadCommand.CanExecute(app))
                     Vm.DownloadCommand.Execute(app);
@@ -97,7 +78,7 @@ namespace Project.Views
         {
             if (e.Parameter is App app)
             {
-                Log($"RoutedUICommand OpenDetails executed for: {app.FullName}");
+                Debug.WriteLine($"RoutedUICommand OpenDetails executed for: {app.FullName}");
 
                 if (Vm.OpenDetailCommand.CanExecute(app))
                     Vm.OpenDetailCommand.Execute(app);
@@ -155,7 +136,6 @@ namespace Project.Views
         {
             Vm.MinRating = 0;
             Vm.MaxPrice = AppStore.Core.Configuration.Settings.Instance.MaxPriceFilter;
-            Vm.MinPrice = 0;
             Vm.DownloadedOnly = false;
             FilterPopup.IsOpen = false;
         }
@@ -183,7 +163,7 @@ namespace Project.Views
 
         private void OnProfileClick(object sender, RoutedEventArgs e)
         {
-            var popup = _services.GetService<ProfilePopup>() ?? new ProfilePopup(_services);
+            var popup = _services.GetRequiredService<ProfilePopup>();
             popup.Initialize(this);
             popup.Show();
 
@@ -194,19 +174,11 @@ namespace Project.Views
             };
         }
 
-        private void OnCategoryTileClick(object sender, MouseButtonEventArgs e)
-        {
-            if (sender is FrameworkElement fe && fe.DataContext is MainViewModel.CategoryItem cat)
-                Vm.SelectCategoryCommand.Execute(cat.Name);
-        }
-
-        // Плитки категорий: число колонок подстраивается под ширину рабочей
-        // области (мин. ширина плитки 220 + отступ 12), чтобы при сжатии окна
-        // стрелка не уезжала за край плитки.
+        // Подгоняем число колонок под ширину плитки 280 и отступ 12.
         private void OnCategoriesGridSizeChanged(object sender, SizeChangedEventArgs e)
         {
             if (sender is UniformGrid grid)
-                grid.Columns = Math.Max(1, (int)(e.NewSize.Width / 232));
+                grid.Columns = Math.Max(1, (int)(e.NewSize.Width / 292));
         }
     }
 }

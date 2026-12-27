@@ -1,0 +1,17 @@
+schema_version: 1
+process_version: 2
+id: appstore
+title: AppStore
+objective: Локальный магазин portable-приложений на одном ПК Windows
+source_repo: martim-x/AppStore
+default_branch: main
+owner: Тимофей Марушко
+orchestrator: Hermes
+kanban_board: appstore
+status_source: hermes_kanban
+quality_gates:
+  - dotnet build Project.sln
+  - dotnet test Project.sln --no-build (только изолированный PostgreSQL)
+  - Приёмка WPF на двух аккаунтах, RU/EN, обе темы
+  - Независимая проверка итоговой ревизии
+release_policy: Коммит по фиче, интеграция после проверок. Публикация только по разрешению владельца.

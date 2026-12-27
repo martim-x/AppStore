@@ -77,8 +77,8 @@ namespace AppStore.Core.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("developer_id");
 
-                    b.Property<double?>("DiscountPercent")
-                        .HasColumnType("double precision")
+                    b.Property<decimal?>("DiscountPercent")
+                        .HasColumnType("numeric")
                         .HasColumnName("discount_percent");
 
                     b.Property<int>("DownloadCount")
@@ -98,8 +98,8 @@ namespace AppStore.Core.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_in_stock");
 
-                    b.Property<double>("Price")
-                        .HasColumnType("double precision")
+                    b.Property<decimal>("Price")
+                        .HasColumnType("numeric(12,2)")
                         .HasColumnName("price");
 
                     b.Property<double>("Rating")
@@ -138,7 +138,45 @@ namespace AppStore.Core.Data.Migrations
                     b.HasIndex("DeveloperId")
                         .HasDatabaseName("ix_apps_developer");
 
-                    b.ToTable("apps", (string)null);
+                    b.ToTable("apps", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_apps_discount_percent", "discount_percent BETWEEN 0 AND 99");
+
+                            t.HasCheckConstraint("ck_apps_price", "price >= 0 AND price <> 'NaN'::numeric");
+                        });
+                });
+
+            modelBuilder.Entity("AppStore.Core.Data.AppPackage", b =>
+                {
+                    b.Property<Guid>("AppId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("app_id");
+
+                    b.Property<string>("EntryExePath")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("entry_exe_path");
+
+                    b.Property<string>("PayloadSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("payload_sha256");
+
+                    b.Property<long>("UnpackedSizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("unpacked_size_bytes");
+
+                    b.Property<long>("ZipSizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("zip_size_bytes");
+
+                    b.HasKey("AppId");
+
+                    b.ToTable("app_packages", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_app_packages_sizes", "zip_size_bytes > 0 AND unpacked_size_bytes > 0");
+                        });
                 });
 
             modelBuilder.Entity("AppStore.Core.Data.AppRating", b =>
@@ -273,6 +311,37 @@ namespace AppStore.Core.Data.Migrations
                     b.ToTable("developers", (string)null);
                 });
 
+            modelBuilder.Entity("AppStore.Core.Data.Purchase", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("AppId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("app_id");
+
+                    b.Property<decimal>("PricePaid")
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("price_paid");
+
+                    b.Property<DateTime>("PurchasedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("purchased_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.HasKey("UserId", "AppId");
+
+                    b.HasIndex("AppId")
+                        .HasDatabaseName("ix_purchases_app_id");
+
+                    b.ToTable("purchases", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_purchases_price_paid", "price_paid >= 0 AND price_paid <> 'NaN'::numeric");
+                        });
+                });
+
             modelBuilder.Entity("AppStore.Core.Data.Tag", b =>
                 {
                     b.Property<Guid>("Id")
@@ -302,6 +371,10 @@ namespace AppStore.Core.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<decimal>("Balance")
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("balance");
+
                     b.Property<string>("Login")
                         .IsRequired()
                         .HasColumnType("text")
@@ -326,7 +399,10 @@ namespace AppStore.Core.Data.Migrations
                         .IsUnique()
                         .HasDatabaseName("IX_users_login");
 
-                    b.ToTable("users", (string)null);
+                    b.ToTable("users", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_users_balance", "balance >= 0 AND balance <> 'NaN'::numeric");
+                        });
                 });
 
             modelBuilder.Entity("AppStore.Core.Data.UserProfile", b =>
@@ -421,6 +497,15 @@ namespace AppStore.Core.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("AppStore.Core.Data.AppPackage", b =>
+                {
+                    b.HasOne("AppStore.Core.Data.App", null)
+                        .WithOne()
+                        .HasForeignKey("AppStore.Core.Data.AppPackage", "AppId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("AppStore.Core.Data.AppRating", b =>
                 {
                     b.HasOne("AppStore.Core.Data.App", null)
@@ -457,6 +542,21 @@ namespace AppStore.Core.Data.Migrations
                         .WithMany()
                         .HasForeignKey("CountryId")
                         .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("AppStore.Core.Data.Purchase", b =>
+                {
+                    b.HasOne("AppStore.Core.Data.App", null)
+                        .WithMany()
+                        .HasForeignKey("AppId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AppStore.Core.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("AppStore.Core.Data.UserProfile", b =>

@@ -57,23 +57,54 @@
           </TextBlock>
         </StackPanel>
         <!-- Get / price button -->
-        <Button
-          Grid.Column="2"
+        <ContentControl Grid.Column="2" VerticalAlignment="Center" Content="{Binding}"
+                        ContentTemplate="{StaticResource OwnedAppActionsTemplate}"
+                        Tag="{Binding DataContext.IsLibraryViewOpen, RelativeSource={RelativeSource AncestorType=Window}}">
+          <ContentControl.Style>
+            <Style TargetType="ContentControl">
+              <Setter Property="Visibility" Value="{Binding IsOwned, Converter={StaticResource BoolToVis}}" />
+              <Style.Triggers>
+                <MultiDataTrigger>
+                  <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding IsInStock}" Value="False" />
+                    <Condition Binding="{Binding DataContext.IsLibraryViewOpen, RelativeSource={RelativeSource AncestorType=Window}}" Value="False" />
+                  </MultiDataTrigger.Conditions>
+                  <Setter Property="Visibility" Value="Collapsed" />
+                </MultiDataTrigger>
+              </Style.Triggers>
+            </Style>
+          </ContentControl.Style>
+        </ContentControl>
+        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+          <StackPanel.Style>
+            <Style TargetType="StackPanel">
+              <Setter Property="Visibility" Value="{Binding IsOwned, Converter={StaticResource InverseBoolToVis}}" />
+              <Style.Triggers>
+                <MultiDataTrigger>
+                  <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding IsInStock}" Value="False" />
+                    <Condition Binding="{Binding DataContext.IsLibraryViewOpen, RelativeSource={RelativeSource AncestorType=Window}}" Value="False" />
+                  </MultiDataTrigger.Conditions>
+                  <Setter Property="Visibility" Value="Visible" />
+                </MultiDataTrigger>
+              </Style.Triggers>
+            </Style>
+          </StackPanel.Style>
+          <Button
           VerticalAlignment="Center"
-          Style="{DynamicResource GetButtonStyle}"
-          Width="104"
+          Style="{DynamicResource PrimaryButtonStyle}"
+          MinWidth="104"
           Command="{Binding DownloadCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
           CommandParameter="{Binding}"
         >
           <TextBlock
-            Foreground="{DynamicResource GetBtnTextBrush}"
             FontSize="14"
             FontWeight="SemiBold"
           >
             <TextBlock.Text>
               <MultiBinding Converter="{StaticResource ButtonLabelConv}">
-                <Binding Path="IsDownloaded" />
                 <Binding Path="FinalPrice" />
+                <Binding Path="CanPurchase" />
                 <Binding
                   Path="DataContext.CurrentLanguage"
                   RelativeSource="{RelativeSource AncestorType=Window}"
@@ -82,6 +113,7 @@
             </TextBlock.Text>
           </TextBlock>
         </Button>
+        </StackPanel>
       </Grid>
     </Border>
     <!-- Row separator (indented from icon) -->
